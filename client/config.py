@@ -60,14 +60,15 @@ DEFAULT_ECHO_CANCEL: bool = True
 DEFAULT_PTT_ENABLED: bool = False
 DEFAULT_SOURCE_LANG: str = "en"
 DEFAULT_TARGET_LANG: str = "es"
+DEFAULT_VAD: str = "silero-vad"
 DEFAULT_STT: str = "faster-whisper"
 DEFAULT_TRANSLATOR: str = "opus-mt"
 DEFAULT_TTS: str = "kokoro"
 EMPTY_MODEL_PATH: str = ""
 
-_NODE_NAME_RE = r"[A-Za-z0-9_.-]{1,128}"
+_NODE_NAME_RE = r"([A-Za-z0-9_.-]{1,128}|@DEFAULT_(SINK|SOURCE|MONITOR_SOURCE)@)"
 _ERROR_HINTS: dict[str, str] = {
-    "extra_forbidden": "campo no permitido (revisa ARCHITECTURE.md §3)",
+    "extra_forbidden": "campo no permitido (revisa ARCHITECTURE.md §2)",
     "missing": "campo obligatorio ausente",
     "greater_than_equal": "valor por debajo del mínimo permitido",
     "less_than_equal": "valor por encima del máximo permitido",
