@@ -715,6 +715,10 @@ class SubtitleOverlay:
         keep_above: bool = True,
         decorated: bool = False,
         skip_taskbar: bool = True,
+        opacity: float = _WINDOWS_OPACITY,
+        position: OverlayPosition = "bottom",
+        font_size: int = 20,
+        compact_mode: bool = False,
     ) -> None:
         if on_retry is not None and not callable(on_retry):
             raise ValueError("on_retry debe ser invocable o None")
