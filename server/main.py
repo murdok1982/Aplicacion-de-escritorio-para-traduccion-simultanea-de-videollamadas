@@ -389,14 +389,17 @@ async def create_server(
         health_app=health_app,
         settings=current_settings,
         health=current_health,
+        sessions=session_manager,
     )
 
 
 async def run_server(settings: ServerSettings | None = None) -> None:
     """Punto de entrada asíncrono: mantiene el servidor vivo hasta cancelación."""
     handle = await create_server(settings)
+    scheme = "wss" if handle.settings.tls_certfile else "ws"
     logger.info(
-        "BabelPipe WS en ws://%s:%d%s | health en http://%s:%d/healthz",
+        "BabelPipe WS en %s://%s:%d%s | health en http://%s:%d/healthz",
+        scheme,
         handle.settings.host,
         handle.port,
         handle.settings.ws_path,
