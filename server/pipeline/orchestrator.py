@@ -368,16 +368,23 @@ class PipelineOrchestrator:
         await self._cleanup()
         self.output_queue.put_nowait(None)
 
+    def cancel_active_tts(self) -> None:
+        """Cancela la síntesis TTS de la cláusula en curso sin cerrar la sesión."""
+        self._tts_cancel_epoch += 1
+
     async def reset(self) -> None:
         """Cancela la sesión y reinicia VAD, colas y métricas para reanudar."""
         self._cancelled = True
+        self._tts_cancel_epoch += 1
         await self._cleanup()
         self._drain_output()
         self.vad.reset()
+        self.language_intel.reset()
         self.metrics = StageMetrics()
         self.metrics_history.clear()
         self.last_metrics = None
         self._clause_counter = 0
+        self._latest_clause_id = -1
         self._current_clause = None
         self._capture_accum = 0.0
         self._vad_accum = 0.0
