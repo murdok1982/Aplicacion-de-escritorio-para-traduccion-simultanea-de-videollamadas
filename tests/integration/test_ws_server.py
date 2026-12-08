@@ -168,7 +168,7 @@ async def test_config_devuelve_ready_y_autorizacion_bearer(server: ServerHandle)
 @pytest.mark.asyncio
 async def test_ping_pong_y_reset_mantienen_la_conexion(server: ServerHandle) -> None:
     session_id = uuid4()
-    async with websockets.connect(_uri(server, TOKEN)) as websocket:
+    async with websockets.connect(_uri(server), extra_headers=_headers(TOKEN)) as websocket:
         await websocket.send(_config_payload(session_id))
         ready = parse_control_message(await websocket.recv())
         assert ready.type == "ready"
