@@ -605,7 +605,15 @@ class PipelineOrchestrator:
                 else:
                     stream = produced
                 first_chunk = False
+                cancelled_mid_clause = False
                 async for pcm in stream:
+                    if (
+                        self._cancelled
+                        or epoch != self._tts_cancel_epoch
+                        or (not self.tts_queue.queue.empty() and clause.id < self._latest_clause_id)
+                    ):
+                        cancelled_mid_clause = True
+                        break
                     if not first_chunk:
                         clause.metrics.tts_ms += (time.perf_counter() - started) * 1000.0
                         first_chunk = True
