@@ -990,31 +990,250 @@ async def _serve(orchestrator: VideoModeOrchestrator) -> None:
         orchestrator.cleanup()
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """CLI ``--setup`` / ``--run`` / ``--teardown`` del daemon cliente."""
-    parser = argparse.ArgumentParser(prog="babelpipe-client", description="BabelPipe Rx daemon")
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--setup", action="store_true", help="crea los nodos virtuales")
-    group.add_argument("--run", action="store_true", help="ejecuta el modo vídeo")
-    group.add_argument("--teardown", action="store_true", help="descarga los nodos creados")
-    args = parser.parse_args(argv)
+async def _serve_call(
+    call_cfg: CallModeSettings,
+    transport: AudioTransport,
+    ws_rx: WSClient,
+    ws_tx: WSClient,
+    *,
+    ptt: PushToTalk,
+    overlay: SubtitleOverlay | None,
+) -> None:
+    """Arranca el modo llamada bidireccional y maneja SIGINT/SIGTERM."""
+    stop_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with suppress(NotImplementedError, RuntimeError, ValueError):
+            loop.add_signal_handler(sig, stop_event.set)
 
-    graph = PipeWireGraph(register_handlers=False)
+    def _on_sub(msg: SubtitleMessage) -> None:
+        if overlay is not None and not overlay.closed:
+            overlay.show(msg.text, is_final=msg.is_final)
+
+    await run_call_mode(
+        call_cfg,
+        transport,
+        ws_rx,
+        ws_tx,
+        on_subtitle=_on_sub,
+        ptt=ptt,
+        stop_event=stop_event,
+    )
+
+
+def _create_ui(
+    settings: ClientSettings, *, no_ui: bool, mode: Literal["video", "call"]
+) -> tuple[SubtitleOverlay | None, ControlPanel | None]:
+    if no_ui:
+        return None, None
+    overlay = SubtitleOverlay(headless=None)
+    privacy: PrivacyIndicator = (
+        "LOCAL_PRIVATE"
+        if settings.server.host in {"127.0.0.1", "localhost", "::1"}
+        else "REMOTE_AUDIO_TX"
+    )
+    overlay.set_privacy_status(privacy)
+    panel = ControlPanel(headless=None, settings=settings)
+    panel.update_telemetry(mode=mode)
+    return overlay, panel
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="babelpipe-client",
+        description="BabelPipe — Traducción simultánea universal sobre PipeWire",
+    )
+    parser.add_argument(
+        "mode",
+        nargs="?",
+        choices=("setup", "teardown", "video", "call", "diagnostics", "benchmark"),
+        help="Modo de ejecución explícito",
+    )
+    legacy = parser.add_mutually_exclusive_group()
+    legacy.add_argument(
+        "--setup", action="store_true", help="Crea nodos virtuales (alias de setup)"
+    )
+    legacy.add_argument(
+        "--run", action="store_true", help="Ejecuta modo vídeo (alias de video)"
+    )
+    legacy.add_argument(
+        "--teardown", action="store_true", help="Descarga nodos virtuales (alias de teardown)"
+    )
+
+    parser.add_argument("--config", type=Path, default=None, help="Ruta a config.toml")
+    parser.add_argument("--host", type=str, default=None, help="Host del servidor WS")
+    parser.add_argument("--port", type=int, default=None, help="Puerto del servidor WS")
+    parser.add_argument("--source-lang", type=str, default=None, help="Idioma origen Rx")
+    parser.add_argument("--target-lang", type=str, default=None, help="Idioma destino Rx")
+    parser.add_argument(
+        "--tx-source-lang", type=str, default=None, help="Idioma origen Tx (llamada)"
+    )
+    parser.add_argument(
+        "--tx-target-lang", type=str, default=None, help="Idioma destino Tx (llamada)"
+    )
+    parser.add_argument("--vad", type=str, default=None, help="Adaptador VAD")
+    parser.add_argument("--stt", type=str, default=None, help="Adaptador STT")
+    parser.add_argument("--translator", type=str, default=None, help="Adaptador Translator")
+    parser.add_argument("--tts", type=str, default=None, help="Adaptador TTS")
+    parser.add_argument(
+        "--duck-level", type=float, default=None, help="Ducking (0.10-0.15)"
+    )
+    parser.add_argument(
+        "--ptt", dest="ptt", action="store_true", default=None, help="Activa Push-to-Talk"
+    )
+    parser.add_argument(
+        "--no-ptt", dest="ptt", action="store_false", help="Desactiva Push-to-Talk"
+    )
+    parser.add_argument("--aec", dest="aec", action="store_true", default=None, help="Activa AEC")
+    parser.add_argument("--no-aec", dest="aec", action="store_false", help="Desactiva AEC")
+    parser.add_argument(
+        "--no-ui", action="store_true", help="Ejecuta en modo headless sin ventanas GTK"
+    )
+    parser.add_argument(
+        "--json", action="store_true", help="Salida JSON en diagnostics/benchmark"
+    )
+    parser.add_argument(
+        "--clauses", type=int, default=10, help="Número de cláusulas en benchmark"
+    )
+    return parser
+
+
+def _resolve_mode(args: argparse.Namespace) -> str:
+    if args.mode:
+        return str(args.mode)
     if args.setup:
+        return "setup"
+    if args.teardown:
+        return "teardown"
+    if args.run:
+        return "video"
+    raise SystemExit(
+        "Especifica un modo: setup | teardown | video | call | diagnostics | benchmark "
+        "(o --setup / --run / --teardown)."
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI: setup / teardown / video / call / diagnostics / benchmark."""
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    mode = _resolve_mode(args)
+
+    try:
+        client_settings = load_settings(
+            config_path=discover_config_path(args.config),
+            overrides=_cli_overrides(args),
+        )
+    except ConfigError as exc:
+        logger.error("config_error", extra={"detail": str(exc)})
+        return 2
+
+    if mode == "setup":
+        graph = PipeWireGraph(
+            rx_sink_name=client_settings.audio.rx_sink,
+            tx_source_name=client_settings.audio.tx_source,
+            register_handlers=False,
+        )
         graph.create_rx_sink()
         graph.create_tx_source()
         logger.info("nodes_ready", extra={"modules": list(graph.loaded_module_ids)})
         return 0
-    if args.teardown:
+
+    if mode == "teardown":
+        graph = PipeWireGraph(
+            rx_sink_name=client_settings.audio.rx_sink,
+            tx_source_name=client_settings.audio.tx_source,
+            register_handlers=False,
+        )
         graph.destroy_all()
         return 0
 
-    settings, ws_settings, physical_sink = _settings_from_env()
-    transport = PipeWireAudioTransport(physical_sink=physical_sink)
-    monitor = PipeWireRxMonitor(settings.audio.rx_sink)
-    client = WSClient(ws_settings)
-    orchestrator = run_video_mode(settings, transport, client, graph=graph, monitor=monitor)
-    asyncio.run(_serve(orchestrator))
+    if mode == "diagnostics":
+        report = collect_diagnostics(client_settings)
+        if args.json:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        else:
+            print(f"BabelPipe Diagnostics | Python {report['python']} | {report['platform']}")
+            print(f"PipeWire: {report['pipewire']['healthy']} ({report['pipewire']['detail']})")
+            print(f"GTK4 available: {report['ui_gtk4_available']}")
+            srv = report["server"]
+            print(f"Server: {srv['host']}:{srv['port']} tls={srv['tls']}")
+        return 0
+
+    if mode == "benchmark":
+        bench = asyncio.run(run_benchmark(clauses=args.clauses))
+        print(json.dumps(bench, indent=2, ensure_ascii=False))
+        return 0
+
+    app_state = AppState.load()
+    _ = app_state  # disponible para persistencia de perfil activo
+
+    video_cfg, call_cfg, ws_rx_settings, ws_tx_settings = _build_runtime_configs(
+        client_settings,
+        tx_source_lang=args.tx_source_lang,
+        tx_target_lang=args.tx_target_lang,
+    )
+
+    if mode == "call":
+        overlay, panel = _create_ui(client_settings, no_ui=args.no_ui, mode="call")
+        transport = PipeWireAudioTransport(
+            mic_source=client_settings.audio.mic_source,
+            physical_sink=client_settings.audio.physical_sink,
+        )
+        ptt = PushToTalk(enabled=client_settings.audio.ptt_enabled)
+        ws_rx = WSClient(ws_rx_settings)
+        ws_tx = WSClient(ws_tx_settings)
+        try:
+            asyncio.run(
+                _serve_call(
+                    call_cfg,
+                    transport,
+                    ws_rx,
+                    ws_tx,
+                    ptt=ptt,
+                    overlay=overlay,
+                )
+            )
+        finally:
+            if overlay is not None:
+                overlay.close()
+            if panel is not None:
+                panel.close()
+        return 0
+
+    # mode == "video"
+    overlay, panel = _create_ui(client_settings, no_ui=args.no_ui, mode="video")
+    graph = PipeWireGraph(
+        rx_sink_name=client_settings.audio.rx_sink,
+        tx_source_name=client_settings.audio.tx_source,
+        register_handlers=False,
+    )
+    transport = PipeWireAudioTransport(
+        mic_source=client_settings.audio.mic_source,
+        physical_sink=client_settings.audio.physical_sink,
+    )
+    monitor = PipeWireRxMonitor(video_cfg.audio.rx_sink)
+    client = WSClient(ws_rx_settings)
+
+    def _on_sub_event(ev: SubtitleEvent) -> None:
+        if overlay is not None and not overlay.closed:
+            overlay.show(ev.text, is_final=ev.is_final)
+
+    orchestrator = run_video_mode(
+        video_cfg,
+        transport,
+        client,
+        on_subtitle=_on_sub_event,
+        graph=graph,
+        monitor=monitor,
+    )
+    try:
+        asyncio.run(_serve(orchestrator))
+    finally:
+        if overlay is not None:
+            overlay.close()
+        if panel is not None:
+            panel.close()
     return 0
 
 
