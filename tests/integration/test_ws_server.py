@@ -243,6 +243,26 @@ async def test_json_con_campo_extra_devuelve_schema_sin_stack_trace(server: Serv
 
 
 @pytest.mark.asyncio
+async def test_modelo_faltante_devuelve_model_missing_sin_ocultar_fallo(
+    server: ServerHandle,
+) -> None:
+    async with websockets.connect(_uri(server), extra_headers=_headers(TOKEN)) as websocket:
+        await websocket.send(
+            _config_payload(
+                uuid4(),
+                vad="silero-vad",
+                stt="faster-whisper",
+                translator="opus-mt",
+                tts="kokoro",
+            )
+        )
+        error = parse_control_message(await websocket.recv())
+        assert error.type == "error"
+        assert error.code == "MODEL_MISSING"
+        assert "Traceback" not in error.message
+
+
+@pytest.mark.asyncio
 async def test_healthz_devuelve_200_con_estado(server: ServerHandle) -> None:
     url = f"http://127.0.0.1:{server.health_port}/healthz"
 
