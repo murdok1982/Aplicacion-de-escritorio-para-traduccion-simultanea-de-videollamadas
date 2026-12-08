@@ -419,20 +419,7 @@ class VideoModeOrchestrator:
                 self._tts_tasks.add(task)
                 task.add_done_callback(self._tts_tasks.discard)
 
-        def _handle_text(raw: str) -> None:
-            previous_text(raw)
-            try:
-                message = parse_control_message(raw)
-            except ValueError:
-                return
-            if isinstance(message, TtsChunkMessage):
-                # El anuncio y el PCM comparten seq; se libera para que el
-                # dedup global del WSClient no descarte el audio del TTS.
-                self._ws_client._seen_set.discard(message.seq)
-                self._tts_announced_for_clause += 1
-
         self._ws_client.on_audio_frame = _on_audio
-        self._ws_client._handle_text = _handle_text  # type: ignore[method-assign]
 
         tasks: list[asyncio.Task[Any]] = []
         try:
