@@ -92,17 +92,23 @@ _KIND_HINTS: dict[str, str] = {
     "float": "un número decimal",
     "bool": "true o false",
 }
+
+# Mapa canónico: sufijo tras BABELPIPE_ -> (ruta TOML, tipo)
 _ENV_SPECS: dict[str, tuple[tuple[str, ...], str]] = {
     "SERVER_HOST": (("server", "host"), "str"),
     "SERVER_PORT": (("server", "port"), "int"),
     "SERVER_TOKEN": (("server", "token"), "str"),
+    "SERVER_SECURE": (("server", "secure"), "bool"),
     "AUDIO_RX_SINK": (("audio", "rx_sink"), "str"),
     "AUDIO_TX_SOURCE": (("audio", "tx_source"), "str"),
+    "AUDIO_PHYSICAL_SINK": (("audio", "physical_sink"), "str"),
+    "AUDIO_MIC_SOURCE": (("audio", "mic_source"), "str"),
     "AUDIO_DUCK_LEVEL": (("audio", "duck_level"), "float"),
     "AUDIO_ECHO_CANCEL": (("audio", "echo_cancel"), "bool"),
     "AUDIO_PTT_ENABLED": (("audio", "ptt_enabled"), "bool"),
     "PIPELINE_SOURCE_LANG": (("pipeline", "source_lang"), "str"),
     "PIPELINE_TARGET_LANG": (("pipeline", "target_lang"), "str"),
+    "PIPELINE_VAD": (("pipeline", "vad"), "str"),
     "PIPELINE_STT": (("pipeline", "stt"), "str"),
     "PIPELINE_TRANSLATOR": (("pipeline", "translator"), "str"),
     "PIPELINE_TTS": (("pipeline", "tts"), "str"),
