@@ -8,7 +8,7 @@ pasado por :func:`parse_control_message`.
 from __future__ import annotations
 
 import json
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal, Union, cast
 from uuid import UUID
 
 from pydantic import (
