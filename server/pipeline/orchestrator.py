@@ -251,6 +251,10 @@ class PipelineOrchestrator:
         self.tts = tts
         self.queue_maxsize = queue_maxsize
         self.network_rtt_ms = float(network_rtt_ms)
+        self.language_intel = (
+            language_intel if language_intel is not None else LanguageIntelEngine()
+        )
+        self.stream_mode: StreamName = "rx"
 
         # Estado observable (una sesión a la vez por instancia).
         self.metrics = StageMetrics()
