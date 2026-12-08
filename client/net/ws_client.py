@@ -69,9 +69,41 @@ from shared.models import (
 from shared.protocol import AudioFrame, ProtocolError, decode_frame, encode_frame
 
 logger = logging.getLogger("babelpipe.client.net")
+_BEARER_LOG_RE = re.compile(r"(Authorization:\s*Bearer\s+)\S+", re.IGNORECASE)
+
+
+class _BearerRedactingFilter(logging.Filter):
+    """Evita que logs DEBUG de ``websockets`` expongan tokens Bearer."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            rendered = record.getMessage()
+        except Exception:
+            rendered = str(record.msg)
+        if "bearer" in rendered.lower():
+            record.msg = _BEARER_LOG_RE.sub(r"\1***", rendered)
+            record.args = ()
+        return True
+
+
+def _ensure_ws_log_redaction() -> None:
+    for name in (
+        "websockets",
+        "websockets.client",
+        "websockets.server",
+        "websockets.asyncio.client",
+        "websockets.asyncio.server",
+    ):
+        ws_logger = logging.getLogger(name)
+        if not any(isinstance(f, _BearerRedactingFilter) for f in ws_logger.filters):
+            ws_logger.addFilter(_BearerRedactingFilter())
+
+
+_ensure_ws_log_redaction()
 
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+\Z")
 _LANG_CODE = re.compile(r"[a-zA-Z]{2}([-_][a-zA-Z0-9]{2,8})?\Z")
+_LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "[::1]"})
 _CODE_AUTH = "AUTH_FAILED"
 _CODE_OVERRUN = "OVERRUN"
 _CODE_SCHEMA = "SCHEMA"
