@@ -149,6 +149,7 @@ class RxStream:
         self.on_subtitle = on_subtitle
         self.on_translated = on_translated
         self.on_duck = on_duck
+        self.on_tts_chunk = on_tts_chunk
         self.on_error = on_error
 
     # ------------------------------------------------------------------ API
