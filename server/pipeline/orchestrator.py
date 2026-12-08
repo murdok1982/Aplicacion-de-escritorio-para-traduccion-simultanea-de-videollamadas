@@ -506,6 +506,9 @@ class PipelineOrchestrator:
                 self._vad_accum += (time.perf_counter() - started) * 1000.0
                 for segment in segments:
                     self._route_segment(segment)
+                if item.is_final:
+                    for segment in await self.vad.flush():
+                        self._route_segment(segment)
         except Exception:
             self._emit_stage_error("VAD")
         finally:
