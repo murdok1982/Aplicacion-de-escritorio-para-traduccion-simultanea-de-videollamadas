@@ -9,6 +9,8 @@ token = ""
 [audio]
 rx_sink = "Translator_Rx_Sink"
 tx_source = "Translator_Tx_Mic"
+physical_sink = "@DEFAULT_SINK@"
+mic_source = "@DEFAULT_SOURCE@"
 # Rango legal 0.10-0.15 (SPEC REQ-05).
 duck_level = 0.12
 echo_cancel = true
