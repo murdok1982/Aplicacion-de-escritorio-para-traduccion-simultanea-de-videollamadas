@@ -415,6 +415,20 @@ def _toml_scalar(value: object) -> str:
     return json.dumps(str(value), ensure_ascii=False)
 
 
+def discover_config_path(explicit: Path | None = None) -> Path | None:
+    """Localiza ``config.toml`` si existe en ruta explícita, cwd o XDG."""
+    if explicit is not None:
+        return explicit
+    cwd_cfg = Path("config.toml")
+    if cwd_cfg.is_file():
+        return cwd_cfg
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    xdg_cfg = (Path(xdg) if xdg else Path.home() / ".config") / "babelpipe" / "config.toml"
+    if xdg_cfg.is_file():
+        return xdg_cfg
+    return None
+
+
 def load_settings(
     config_path: Path | None = None,
     env: Mapping[str, str] | None = None,
