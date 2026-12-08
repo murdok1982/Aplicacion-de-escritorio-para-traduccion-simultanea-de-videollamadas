@@ -175,11 +175,12 @@ ControlMessage = Annotated[
         ReconnectMessage,
         ErrorMessage,
         PongMessage,
+        MetricsMessage,
     ],
     Field(discriminator="type"),
 ]
 
-_CONTROL_ADAPTER: TypeAdapter[ControlMessage] = TypeAdapter(ControlMessage)
+_CONTROL_ADAPTER: TypeAdapter[ControlMessage] = TypeAdapter(cast(Any, ControlMessage))
 
 
 def _format_validation_error(exc: ValidationError) -> str:
