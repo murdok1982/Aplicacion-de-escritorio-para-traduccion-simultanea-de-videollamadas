@@ -720,13 +720,14 @@ class WSClient:
             self._publish_local_error(exc.code, exc.message)
             return
         self._metrics.frames_received += 1
-        if frame.sequence in self._seen_set:
+        key = (frame.stream_id, frame.sequence)
+        if key in self._seen_audio_set:
             self._metrics.duplicates += 1
             return
-        self._seen_sequences.append(frame.sequence)
-        self._seen_set.add(frame.sequence)
-        if len(self._seen_set) > _SEEN_SEQUENCES:
-            self._seen_set = set(self._seen_sequences)
+        self._seen_audio_sequences.append(key)
+        self._seen_audio_set.add(key)
+        if len(self._seen_audio_set) > _SEEN_SEQUENCES:
+            self._seen_audio_set = set(self._seen_audio_sequences)
         if self.on_audio_frame is not None:
             self._spawn(_invoke(self.on_audio_frame, frame), "babelpipe-ws-audio-cb")
 
