@@ -311,7 +311,6 @@ class _CallController:
             on_error=self._on_error,
         )
 
-        restore_dedup = self._install_tts_dedup(self.ws_rx)
         previous_audio = self.ws_rx.on_audio_frame
         self.ws_rx.on_audio_frame = self._on_rx_tts
 
