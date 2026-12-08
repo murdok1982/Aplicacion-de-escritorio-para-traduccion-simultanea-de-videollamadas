@@ -557,7 +557,11 @@ class PipelineOrchestrator:
                 if not item.segment.is_final:
                     continue
                 started = time.perf_counter()
-                translated = await self.translator.translate(item.segment, self.target_lang)
+                safe_input = replace(
+                    item.segment,
+                    text=self.language_intel.prepare_for_translation(item.segment.text),
+                )
+                translated = await self.translator.translate(safe_input, self.target_lang)
                 item.clause.metrics.translate_ms += (time.perf_counter() - started) * 1000.0
                 self._emit_event(
                     "translated",
