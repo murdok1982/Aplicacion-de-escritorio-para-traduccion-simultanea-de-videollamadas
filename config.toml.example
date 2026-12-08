@@ -1,4 +1,4 @@
-# BabelPipe — plantilla de configuracion (ARCHITECTURE.md §3)
+# BabelPipe — plantilla de configuracion (ARCHITECTURE.md §2)
 # Copiar a config.toml. Espejo de .env.example. Sin secretos reales.
 
 [server]
