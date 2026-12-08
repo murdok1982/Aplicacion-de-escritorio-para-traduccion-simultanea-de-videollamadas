@@ -315,21 +315,63 @@ def _coerce_env_value(kind: str, raw: str) -> object:
     raise ValueError(f"no se pudo convertir {kind}")
 
 
-def _env_layer(environ: Mapping[str, str]) -> dict[str, Any]:
-    """Construye la capa de entorno a partir de ``BABELPIPE_*`` conocidas."""
+def resolve_env_with_aliases(
+    environ: Mapping[str, str],
+    canonical_suffixes: Mapping[str, tuple[tuple[str, ...], str]],
+) -> dict[str, Any]:
+    """Lee ``BABELPIPE_*`` canónicas y cae a alias heredados con aviso."""
     layer: dict[str, Any] = {}
-    for suffix, (path, kind) in _ENV_SPECS.items():
-        raw = environ.get(f"{ENV_PREFIX}{suffix}")
+    used_canonical: set[str] = set()
+
+    for suffix, (path, kind) in canonical_suffixes.items():
+        var_name = f"{ENV_PREFIX}{suffix}"
+        raw = environ.get(var_name)
         if raw is None or raw.strip() == "":
             continue
+        used_canonical.add(suffix)
         try:
             value = _coerce_env_value(kind, raw)
         except ValueError:
             raise ConfigError(
-                f"Variable {ENV_PREFIX}{suffix} inválida: se esperaba {_KIND_HINTS[kind]}."
+                f"Variable {var_name} inválida: se esperaba {_KIND_HINTS[kind]}."
             ) from None
         _set_nested(layer, path, value)
+
+    for legacy_suffix, canonical_suffix in LEGACY_ENV_ALIASES.items():
+        if canonical_suffix not in canonical_suffixes:
+            continue
+        legacy_name = f"{ENV_PREFIX}{legacy_suffix}"
+        raw = environ.get(legacy_name)
+        if raw is None or raw.strip() == "":
+            continue
+        if canonical_suffix in used_canonical:
+            continue
+        canonical_name = f"{ENV_PREFIX}{canonical_suffix}"
+        warnings.warn(
+            f"La variable de entorno heredada {legacy_name} está obsoleta; "
+            f"migra a {canonical_name}.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        logger.warning(
+            "legacy_env_var_used",
+            extra={"legacy": legacy_name, "canonical": canonical_name},
+        )
+        path, kind = canonical_suffixes[canonical_suffix]
+        try:
+            value = _coerce_env_value(kind, raw)
+        except ValueError:
+            raise ConfigError(
+                f"Variable {legacy_name} inválida: se esperaba {_KIND_HINTS[kind]}."
+            ) from None
+        _set_nested(layer, path, value)
+
     return layer
+
+
+def _env_layer(environ: Mapping[str, str]) -> dict[str, Any]:
+    """Construye la capa de entorno a partir de ``BABELPIPE_*`` conocidas."""
+    return resolve_env_with_aliases(environ, _ENV_SPECS)
 
 
 def _read_toml(path: Path) -> dict[str, Any]:
