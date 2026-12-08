@@ -108,18 +108,38 @@ class TranslatedMessage(_StrictEvent):
     text: str = Field(max_length=2000)
     is_final: bool
     lang: LanguageCode
+    clause_id: int | None = Field(default=None, ge=0)
+    correlation_id: str | None = Field(default=None, max_length=64)
 
 
 class DuckMessage(_StrictEvent):
     type: Literal["duck"] = "duck"
     action: Literal["start", "stop"]
     stream: StreamName
+    clause_id: int | None = Field(default=None, ge=0)
 
 
 class TtsChunkMessage(_StrictEvent):
     type: Literal["tts_chunk"] = "tts_chunk"
     seq: int = Field(ge=0, le=0xFFFFFFFF)
     duration_ms: int = Field(ge=0, le=5000)
+    stream: StreamName | None = None
+    clause_id: int | None = Field(default=None, ge=0)
+    correlation_id: str | None = Field(default=None, max_length=64)
+
+
+class MetricsMessage(_StrictEvent):
+    type: Literal["metrics"] = "metrics"
+    session_id: SessionId
+    clause_id: int = Field(ge=0)
+    capture_ms: float = Field(ge=0.0)
+    vad_ms: float = Field(ge=0.0)
+    stt_ms: float = Field(ge=0.0)
+    translate_ms: float = Field(ge=0.0)
+    tts_ms: float = Field(ge=0.0)
+    network_ms: float = Field(ge=0.0)
+    render_ms: float = Field(ge=0.0)
+    total_ms: float = Field(ge=0.0)
 
 
 class ReconnectMessage(_StrictEvent):
