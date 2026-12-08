@@ -227,7 +227,7 @@ async def test_frame_valido_es_aceptado_sin_cerrar(server: ServerHandle) -> None
 @pytest.mark.asyncio
 async def test_json_con_campo_extra_devuelve_schema_sin_stack_trace(server: ServerHandle) -> None:
     payload: dict[str, Any] = {"type": "ping", "ts": 1, "campo_extra": True}
-    async with websockets.connect(_uri(server, TOKEN)) as websocket:
+    async with websockets.connect(_uri(server), extra_headers=_headers(TOKEN)) as websocket:
         await websocket.send(json.dumps(payload))
         error = parse_control_message(await websocket.recv())
         assert error.type == "error"
