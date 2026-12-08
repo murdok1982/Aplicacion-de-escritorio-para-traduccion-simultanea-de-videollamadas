@@ -1,35 +1,48 @@
-"""Servidor WebSocket real de BabelPipe (ARCHITECTURE.md §4, §6).
+"""Servidor WebSocket real de BabelPipe conectado a ``PipelineOrchestrator``.
 
 Un único endpoint multiplexa frames PCM binarios y eventos JSON de control.
-Toda entrada externa se valida en esta frontera: token Bearer/query, esquemas
-Pydantic estrictos para JSON y cabecera binaria canónica para PCM. Ningún error
-devuelve al cliente un stack trace.
+Toda entrada externa se valida en esta frontera: token Bearer (con soporte
+opcional de query token solo si ``allow_query_token=True``), TLS obligatorio en
+hosts remotos, esquemas Pydantic v2 para JSON y cabecera binaria canónica para
+PCM. Cada frame PCM válido atraviesa ``SessionManager`` ->
+``PipelineOrchestrator`` -> ``VAD -> STT -> LanguageIntel -> Translator -> TTS``
+y emite subtítulos, traducciones, eventos ``duck``, anuncios ``tts_chunk``,
+audio TTS binario y ``metrics`` de vuelta al cliente.
 """
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import functools
 import hmac
 import logging
-from collections import deque
-from dataclasses import dataclass, field
+import re
+import ssl
+from collections.abc import Sequence
+from contextlib import suppress
+from dataclasses import dataclass
+from pathlib import Path
 from time import monotonic
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
-from uuid import UUID, uuid4
+from uuid import uuid4
 
-import websockets
 from pydantic import BaseModel, SecretStr
+from websockets.asyncio.server import Server as AsyncWSServer
+from websockets.asyncio.server import ServerConnection
+from websockets.asyncio.server import serve as ws_serve
 from websockets.exceptions import ConnectionClosed
-from websockets.legacy.server import WebSocketServer, WebSocketServerProtocol
 
 from shared.models import (
+    AudioConfigMessage,
     ConfigMessage,
     ErrorMessage,
     PingMessage,
     PongMessage,
+    PttMessage,
     ReadyMessage,
+    ReconnectMessage,
     ResetMessage,
     parse_control_message,
 )
