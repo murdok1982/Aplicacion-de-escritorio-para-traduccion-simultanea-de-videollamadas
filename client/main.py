@@ -1250,6 +1250,8 @@ __all__ = [
     "VideoModeOrchestrator",
     "VideoModeSettings",
     "VideoPipelineSettings",
+    "collect_diagnostics",
     "main",
+    "run_benchmark",
     "run_video_mode",
 ]
