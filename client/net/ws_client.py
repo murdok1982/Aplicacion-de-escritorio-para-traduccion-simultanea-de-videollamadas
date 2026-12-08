@@ -135,6 +135,7 @@ class WSClientSettings(BaseModel):
     port: int = Field(default=8765, ge=1, le=65535)
     token: SecretStr | None = None
     secure: bool = False
+    send_query_token: bool = False
     ws_path: str = Field(default="/ws/translate", min_length=1, max_length=256)
     session_id: UUID4 | None = None
     mode: StreamName = "rx"
