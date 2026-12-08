@@ -343,7 +343,6 @@ class _CallController:
             if self._aux_tasks:
                 await asyncio.gather(*tuple(self._aux_tasks), return_exceptions=True)
             self._aux_tasks.clear()
-            restore_dedup()
             self.ws_rx.on_audio_frame = previous_audio
             await self.ws_rx.close()
             await self.ws_tx.close()
