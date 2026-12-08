@@ -43,9 +43,11 @@ Todas usan el prefijo `BABELPIPE_*`. La tabla completa está en `.env.example` y
 
 | Variable | Default | Descripción |
 | :--- | :--- | :--- |
-| `BABELPIPE_SERVER_HOST` | `127.0.0.1` | Host del servidor WS; en LAN usar `wss://` + token |
+| `BABELPIPE_SERVER_HOST` | `127.0.0.1` | Host del servidor WS; en LAN usar `wss://` (`BABELPIPE_SERVER_SECURE=true`) + token |
 | `BABELPIPE_SERVER_PORT` | `8765` | Puerto WebSocket (`1024-65535`) |
-| `BABELPIPE_SERVER_TOKEN` | *(vacío)* | Bearer token; obligatorio si `host != 127.0.0.1` |
+| `BABELPIPE_SERVER_TOKEN` | *(vacío)* | Bearer token (`Authorization: Bearer`); obligatorio si `host != 127.0.0.1` |
+| `BABELPIPE_SERVER_TLS_CERT` | *(vacío)* | Certificado TLS del servidor (obligatorio si `host` es remoto) |
+| `BABELPIPE_SERVER_TLS_KEY` | *(vacío)* | Clave privada TLS del servidor |
 | `BABELPIPE_PIPELINE_SOURCE_LANG` | `en` | Idioma de entrada (ISO 639-1) |
 | `BABELPIPE_PIPELINE_TARGET_LANG` | `es` | Idioma de salida (ISO 639-1) |
 | `BABELPIPE_AUDIO_RX_SINK` | `Translator_Rx_Sink` | Bus de entrada (multimedia) |
