@@ -730,8 +730,23 @@ class SubtitleOverlay:
             ("keep_above", keep_above),
             ("decorated", decorated),
             ("skip_taskbar", skip_taskbar),
+            ("compact_mode", compact_mode),
         ):
             _validate_bool(flag, name)
+        if (
+            not isinstance(opacity, int | float)
+            or isinstance(opacity, bool)
+            or not 0.1 <= opacity <= 1.0
+        ):
+            raise ValueError("opacity debe estar en [0.1, 1.0]")
+        if position not in _VALID_POSITIONS:
+            raise ValueError(f"position inválido: {position!r}")
+        if (
+            isinstance(font_size, bool)
+            or not isinstance(font_size, int)
+            or not 10 <= font_size <= 72
+        ):
+            raise ValueError("font_size debe estar en [10, 72]")
 
         self._on_retry = on_retry
         self._on_view_nodes = on_view_nodes
