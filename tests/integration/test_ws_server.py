@@ -216,7 +216,7 @@ async def test_frame_con_sample_rate_incorrecto_devuelve_format(server: ServerHa
 
 @pytest.mark.asyncio
 async def test_frame_valido_es_aceptado_sin_cerrar(server: ServerHandle) -> None:
-    async with websockets.connect(_uri(server, TOKEN)) as websocket:
+    async with websockets.connect(_uri(server), extra_headers=_headers(TOKEN)) as websocket:
         await websocket.send(_raw_frame())
         await websocket.send(PingMessage(ts=13).model_dump_json())
         pong = parse_control_message(await websocket.recv())
