@@ -19,6 +19,7 @@ ptt_enabled = false
 [pipeline]
 source_lang = "en"
 target_lang = "es"
+vad = "silero-vad"
 stt = "faster-whisper"
 translator = "opus-mt"
 tts = "kokoro"
