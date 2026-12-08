@@ -117,6 +117,23 @@ _ENV_SPECS: dict[str, tuple[tuple[str, ...], str]] = {
     "MODEL_TTS_PATH": (("model", "tts_path"), "str"),
 }
 
+# Alias heredados documentados (solo se usan si el nombre canónico está ausente).
+LEGACY_ENV_ALIASES: dict[str, str] = {
+    "HOST": "SERVER_HOST",
+    "PORT": "SERVER_PORT",
+    "TOKEN": "SERVER_TOKEN",
+    "SECURE": "SERVER_SECURE",
+    "RX_SINK": "AUDIO_RX_SINK",
+    "PHYSICAL_SINK": "AUDIO_PHYSICAL_SINK",
+    "DUCK_LEVEL": "AUDIO_DUCK_LEVEL",
+    "SOURCE_LANG": "PIPELINE_SOURCE_LANG",
+    "TARGET_LANG": "PIPELINE_TARGET_LANG",
+    "VAD": "PIPELINE_VAD",
+    "STT": "PIPELINE_STT",
+    "TRANSLATOR": "PIPELINE_TRANSLATOR",
+    "TTS": "PIPELINE_TTS",
+}
+
 
 class ConfigError(ValueError):
     """Error de configuración con mensaje accionable y sin secretos."""
