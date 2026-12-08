@@ -643,25 +643,6 @@ class TxStream:
 
         ws_client.on_audio_frame = _on_audio
 
-        # El servidor anuncia cada TTS con `tts_chunk {seq}` y justo después
-        # envía el PCM en un frame binario con el mismo `seq`. El dedup global
-        # del WSClient registra el seq del anuncio y descartaría el audio como
-        # duplicado; liberamos ese seq en cuanto se procesa el anuncio. El
-        # handler original se restaura al detener el stream, así que un stream
-        # Rx que comparta el socket no se ve afectado.
-        previous_handle_text = ws_client._handle_text
-
-        def _handle_text(raw: str) -> None:
-            previous_handle_text(raw)
-            try:
-                message = parse_control_message(raw)
-            except ValueError:
-                return
-            if isinstance(message, TtsChunkMessage):
-                ws_client._seen_set.discard(message.seq)
-
-        ws_client._handle_text = _handle_text  # type: ignore[method-assign]
-
         if self._aec is not None:
             await asyncio.to_thread(self._aec.enable)
         self._transport.start()
