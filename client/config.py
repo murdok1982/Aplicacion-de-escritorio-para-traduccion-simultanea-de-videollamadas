@@ -436,17 +436,7 @@ def load_settings(
 ) -> ClientSettings:
     """Carga la configuración aplicando las cuatro capas en orden de prioridad.
 
-    Args:
-        config_path: ruta a un ``config.toml`` opcional. ``None`` omite la capa
-            TOML (útil para tests y para despliegues solo con entorno).
-        env: mapeo de variables de entorno. Por defecto, ``os.environ``.
-        overrides: valores explícitos de más alta prioridad (mismo formato
-            anidado que ``config.toml``), p. ej. los flags de la CLI.
-
-    Raises:
-        ConfigError: fichero ilegible, TOML mal formado, variable inválida o
-            configuración que no pasa el esquema estricto. El mensaje nunca
-            contiene valores secretos ni stack traces.
+    Orden: ``defaults < config.toml < variables BABELPIPE_* < overrides CLI``.
     """
     environ: Mapping[str, str] = os.environ if env is None else env
     merged = _deep_merge({}, _DEFAULTS)
