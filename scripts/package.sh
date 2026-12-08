@@ -148,6 +148,10 @@ check_entry_points() {
 
 check_vetoed_packages() {
   [[ -f uv.lock ]] || die "Falta uv.lock."
+  if command -v python3 >/dev/null 2>&1 && [[ -f "${PROJECT_ROOT}/scripts/check-licenses.py" ]]; then
+    python3 "${PROJECT_ROOT}/scripts/check-licenses.py" >/dev/null \
+      || die "Gate de licencias falló (LICENSE_VIOLATION)."
+  fi
   local pkg_name lowered veto
   # Se inspeccionan SOLO los bloques [[package]]: la sección [manifest].excludes
   # de uv.lock contiene intencionadamente algunos nombres vetados como excluidos.
