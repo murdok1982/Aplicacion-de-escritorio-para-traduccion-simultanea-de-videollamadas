@@ -124,9 +124,10 @@ El cliente hace captura/resampleo 48↔16 kHz, ducking, AEC, PTT y overlay GTK; 
 ## Tests
 
 ```bash
-uv run pytest tests/ -q
+uv run pytest tests/unit tests/integration tests/integration_mock tests/e2e tests/security tests/performance tests/packaging -q
 uv run ruff check .
 uv run mypy client server shared
+uv run python scripts/check-licenses.py
 uv run pip-audit
 ```
 
