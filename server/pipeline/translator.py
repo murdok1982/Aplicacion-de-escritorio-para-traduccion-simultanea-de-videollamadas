@@ -564,3 +564,83 @@ class DeterministicTranslator(_BaseTranslator):
                     _CODE_SCHEMA, "marca de texto determinista invalida"
                 ) from exc
         return text
+
+
+class CircuitBreakerOpenError(PipelineError):
+    """Error explícito cuando el circuit breaker del traductor está abierto."""
+
+    def __init__(self, message: str = "circuit breaker de traducción abierto") -> None:
+        super().__init__(_CODE_MODEL_ERROR, message)
+
+
+class ResilientTranslator(Translator):
+    """Envoltorio con timeout, cancelación, reintentos acotados y circuit breaker.
+
+    Nunca oculta fallos mediante fallbacks silenciosos: si el adaptador subyacente
+    falla tras los reintentos permitidos, propaga ``PipelineError`` explícitamente.
+    """
+
+    def __init__(
+        self,
+        inner: Translator,
+        *,
+        timeout_s: float = 10.0,
+        max_retries: int = 1,
+        failure_threshold: int = 3,
+        recovery_timeout_s: float = 15.0,
+    ) -> None:
+        if timeout_s <= 0:
+            raise PipelineError(_CODE_SCHEMA, "timeout_s debe ser > 0")
+        if max_retries < 0:
+            raise PipelineError(_CODE_SCHEMA, "max_retries debe ser >= 0")
+        if failure_threshold <= 0:
+            raise PipelineError(_CODE_SCHEMA, "failure_threshold debe ser > 0")
+        self.inner = inner
+        self.timeout_s = float(timeout_s)
+        self.max_retries = int(max_retries)
+        self.failure_threshold = int(failure_threshold)
+        self.recovery_timeout_s = float(recovery_timeout_s)
+        self._failures = 0
+        self._opened_at: float | None = None
+
+    @property
+    def is_open(self) -> bool:
+        if self._opened_at is None:
+            return False
+        return (time.monotonic() - self._opened_at) < self.recovery_timeout_s
+
+    async def translate(self, segment: Segment, target_lang: str) -> Segment:
+        if self.is_open:
+            raise CircuitBreakerOpenError()
+
+        last_exc: Exception | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                result = await asyncio.wait_for(
+                    self.inner.translate(segment, target_lang),
+                    timeout=self.timeout_s,
+                )
+                self._failures = 0
+                self._opened_at = None
+                return result
+            except asyncio.CancelledError:
+                raise
+            except PipelineError as exc:
+                if exc.code in {_CODE_SCHEMA, _CODE_LICENSE, _CODE_MODEL_MISSING}:
+                    raise
+                last_exc = exc
+            except TimeoutError as exc:
+                last_exc = PipelineError(_CODE_MODEL_ERROR, "timeout en traducción")
+                last_exc.__cause__ = exc
+            except Exception as exc:
+                last_exc = PipelineError(_CODE_MODEL_ERROR, "fallo en motor de traducción")
+                last_exc.__cause__ = exc
+
+            if attempt < self.max_retries:
+                await asyncio.sleep(0.01)
+
+        self._failures += 1
+        if self._failures >= self.failure_threshold:
+            self._opened_at = time.monotonic()
+        assert last_exc is not None
+        raise last_exc
