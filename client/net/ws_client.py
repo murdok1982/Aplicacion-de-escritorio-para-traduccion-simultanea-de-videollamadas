@@ -616,20 +616,21 @@ class WSClient:
             )
         )
         if resume:
-            last_seq = max(self._last_sent.values(), default=-1)
-            if last_seq >= 0:
+            last_sent_seq = self._sent_frames[-1][1] if self._sent_frames else -1
+            if last_sent_seq >= 0:
                 self._enqueue_json(
                     ReconnectMessage(
                         retry_after_ms=0,
                         session_id=self._session_id,
-                        last_seq=max(0, last_seq - 1),
+                        last_seq=max(0, last_sent_seq - 1),
                     )
                 )
 
         replay: dict[tuple[int, int], bytes] = {}
-        # Un frame ya enviado se reintenta para no perder el que estaba en vuelo.
+        # Los últimos frames enviados se reintentan para no perder los que
+        # estaban en vuelo en el buffer TCP; el servidor deduplica los repetidos.
         if resume:
-            for stream_id, sequence, raw in list(self._sent_frames)[-1:]:
+            for stream_id, sequence, raw in list(self._sent_frames)[-2:]:
                 replay[(stream_id, sequence)] = raw
         for item in self._unsent:
             replay[(item[0], item[1])] = item[2]
