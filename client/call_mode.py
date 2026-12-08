@@ -463,32 +463,6 @@ class _CallController:
     async def _on_error(self, message: ErrorMessage) -> None:
         logger.warning("call_error", extra={"code": message.code})
 
-    @staticmethod
-    def _install_tts_dedup(client: WSClient) -> Callable[[], None]:
-        """Libera el ``seq`` del anuncio ``tts_chunk`` para no perder su PCM.
-
-        Es el mismo ajuste que TASK-019 aplicó en ``TxStream``; aquí se aplica
-        al socket Rx (que no lo tiene) y se restaura al terminar. No toca el
-        contrato de ``shared`` ni los streams.
-        """
-        original = client._handle_text
-
-        def wrapped(raw: str) -> None:
-            original(raw)
-            try:
-                message = parse_control_message(raw)
-            except ValueError:
-                return
-            if isinstance(message, TtsChunkMessage):
-                client._seen_set.discard(message.seq)
-
-        client._handle_text = wrapped  # type: ignore[method-assign]
-
-        def restore() -> None:
-            client._handle_text = original  # type: ignore[method-assign]
-
-        return restore
-
 
 async def run_call_mode(
     settings: object,
