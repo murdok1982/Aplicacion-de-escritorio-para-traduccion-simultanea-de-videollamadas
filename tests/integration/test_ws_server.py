@@ -119,7 +119,21 @@ async def test_handshake_sin_token_cierra_1008(server: ServerHandle) -> None:
 @pytest.mark.asyncio
 async def test_handshake_con_token_incorrecto_cierra_1008(server: ServerHandle) -> None:
     with pytest.raises(ConnectionClosed) as excinfo:
-        async with websockets.connect(_uri(server, "wrong-token")) as websocket:
+        async with websockets.connect(
+            _uri(server),
+            extra_headers=_headers("wrong-token"),
+        ) as websocket:
+            await websocket.recv()
+    close = excinfo.value.rcvd
+    assert close is not None
+    assert close.code == 1008
+    assert close.reason == "AUTH_FAILED"
+
+
+@pytest.mark.asyncio
+async def test_query_token_rechazado_por_defecto_y_bearer_aceptado(server: ServerHandle) -> None:
+    with pytest.raises(ConnectionClosed) as excinfo:
+        async with websockets.connect(_uri(server, TOKEN)) as websocket:
             await websocket.recv()
     close = excinfo.value.rcvd
     assert close is not None
