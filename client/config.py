@@ -212,19 +212,20 @@ class ClientSettings(_StrictModel):
     model: ModelPathsConfig = Field(default_factory=ModelPathsConfig)
 
     @model_validator(mode="after")
-    def _token_required_on_remote_host(self) -> ClientSettings:
-        token = self.server.token
-        has_token = token is not None and bool(token.get_secret_value())
-        if self.server.host not in LOCAL_HOSTS and not has_token:
-            raise ValueError("server.token es obligatorio cuando server.host no es localhost")
+    def _validate_remote_security(self) -> ClientSettings:
+        if self.server.host not in LOCAL_HOSTS:
+            token = self.server.token
+            has_token = token is not None and bool(token.get_secret_value())
+            if not has_token:
+                raise ValueError("server.token es obligatorio cuando server.host no es localhost")
+            if self.server.secure is False:
+                raise ValueError(
+                    "server.secure (TLS wss://) es obligatorio cuando server.host no es localhost"
+                )
         return self
 
     def to_toml(self) -> str:
-        """Serializa la configuración a TOML **sin el token**.
-
-        El token se omite por completo (ni siquiera enmascarado): debe vivir en
-        ``.env`` / variables de entorno y nunca en un fichero versionable.
-        """
+        """Serializa la configuración a TOML **sin el token**."""
         data = self.model_dump(mode="json")
         lines: list[str] = []
         for section, values in data.items():
