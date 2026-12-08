@@ -1525,6 +1525,8 @@ __all__ = [
     "THEME_TOKENS",
     "ControlPanel",
     "PanelState",
+    "PanelTelemetry",
+    "PrivacyStatus",
     "load_theme_tokens",
     "stylesheet",
 ]
