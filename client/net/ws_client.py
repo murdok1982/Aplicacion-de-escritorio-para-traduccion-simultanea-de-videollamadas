@@ -468,7 +468,7 @@ class WSClient:
         base = (
             f"{scheme}://{self.settings.host}:{self.settings.port}{self.settings.ws_path}"
         )
-        if self.settings.token is None:
+        if self.settings.token is None or not self.settings.send_query_token:
             return base
         token = "***" if redact else self.settings.token.get_secret_value()
         return f"{base}?{urlencode({'token': token})}"
