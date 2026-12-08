@@ -300,6 +300,8 @@ class PipelineOrchestrator:
         source_lang: str,
         target_lang: str,
         chunks: AsyncIterator[AudioChunk],
+        *,
+        stream_mode: StreamName = "rx",
     ) -> AsyncIterator[PipelineEvent]:
         """Procesa un stream de chunks y emite eventos hasta cerrar la sesión.
 
