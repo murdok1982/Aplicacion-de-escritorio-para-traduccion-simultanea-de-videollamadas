@@ -524,12 +524,16 @@ class PipelineOrchestrator:
                     break
                 started = time.perf_counter()
                 transcribed = await self.stt.transcribe(item.segment)
+                normalized_text, _detected_lang = self.language_intel.process_transcript(
+                    transcribed.text, source_lang=self.source_lang
+                )
+                transcribed = replace(transcribed, text=normalized_text)
                 item.clause.metrics.stt_ms += (time.perf_counter() - started) * 1000.0
                 self._emit_event(
                     "subtitle",
                     {
                         "session_id": self.session_id,
-                        "stream": "rx",
+                        "stream": self.stream_mode,
                         "text": transcribed.text,
                         "is_final": transcribed.is_final,
                         "latency_ms": int(transcribed.latency_ms),
