@@ -38,18 +38,21 @@ from pydantic import (
     model_validator,
 )
 
+logger = logging.getLogger("babelpipe.config")
+
 ENV_PREFIX = "BABELPIPE_"
 """Prefijo de las variables de entorno (evita colisiones del sistema)."""
 
 LOCAL_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1", "[::1]"})
-"""Hosts de localhost donde el token es opcional (ARCHITECTURE.md §6)."""
+"""Hosts de localhost donde el token y TLS son opcionales (desarrollo local)."""
 
-# Valores canónicos: única fuente de verdad, reutilizados por los modelos y por
-# la capa de defaults. El rango de duck_level viene de SPEC.md REQ-05.
 DEFAULT_HOST: str = "127.0.0.1"
 DEFAULT_PORT: int = 8765
+DEFAULT_SECURE: bool = False
 DEFAULT_RX_SINK: str = "Translator_Rx_Sink"
 DEFAULT_TX_SOURCE: str = "Translator_Tx_Mic"
+DEFAULT_PHYSICAL_SINK: str = "@DEFAULT_SINK@"
+DEFAULT_MIC_SOURCE: str = "@DEFAULT_SOURCE@"
 DUCK_LEVEL_MIN: float = 0.10
 DUCK_LEVEL_MAX: float = 0.15
 DEFAULT_DUCK_LEVEL: float = 0.12
