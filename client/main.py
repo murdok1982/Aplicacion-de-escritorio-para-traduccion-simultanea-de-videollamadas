@@ -408,10 +408,10 @@ class VideoModeOrchestrator:
             on_subtitle=self._on_subtitle,
             on_translated=self._on_translated,
             on_duck=self._on_duck,
+            on_tts_chunk=self._on_tts_chunk,
             on_error=self._on_error,
         )
         previous_audio = self._ws_client.on_audio_frame
-        previous_text = self._ws_client._handle_text
 
         def _on_audio(frame: AudioFrame) -> None:
             if frame.stream_id == STREAM_RX:
