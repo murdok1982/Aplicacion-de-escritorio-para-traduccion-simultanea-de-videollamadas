@@ -1412,10 +1412,13 @@ class ControlPanel:
                 "host": seed.server.host,
                 "port": seed.server.port,
                 "token": seed.server.token,
+                "secure": seed.server.secure,
             },
             "audio": {
                 "rx_sink": seed.audio.rx_sink,
                 "tx_source": seed.audio.tx_source,
+                "physical_sink": seed.audio.physical_sink,
+                "mic_source": seed.audio.mic_source,
                 "duck_level": self._duck_level,
                 "echo_cancel": self._echo_cancel,
                 "ptt_enabled": self._ptt_enabled,
