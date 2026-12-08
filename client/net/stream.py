@@ -671,7 +671,6 @@ class TxStream:
                 await asyncio.gather(*tuple(self._tts_tasks), return_exceptions=True)
             self._tts_tasks.clear()
             ws_client.on_audio_frame = previous_audio
-            ws_client._handle_text = previous_handle_text  # type: ignore[method-assign]
             try:
                 self._transport.stop()
             finally:
