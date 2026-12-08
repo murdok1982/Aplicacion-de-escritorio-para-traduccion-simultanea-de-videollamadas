@@ -755,13 +755,13 @@ class WSClient:
             self._last_pong = time.monotonic()
             self._put_event(message)
         elif isinstance(message, TtsChunkMessage):
-            if message.seq in self._seen_set:
+            if message.seq in self._seen_tts_set:
                 self._metrics.duplicates += 1
                 return
-            self._seen_sequences.append(message.seq)
-            self._seen_set.add(message.seq)
-            if len(self._seen_set) > _SEEN_SEQUENCES:
-                self._seen_set = set(self._seen_sequences)
+            self._seen_tts_sequences.append(message.seq)
+            self._seen_tts_set.add(message.seq)
+            if len(self._seen_tts_set) > _SEEN_SEQUENCES:
+                self._seen_tts_set = set(self._seen_tts_sequences)
             self._put_event(message)
         else:
             self._put_event(message)
