@@ -49,16 +49,23 @@ def _raw_frame(*, magic: bytes = MAGIC, sample_rate: int = SAMPLE_RATE) -> bytes
     )
 
 
-def _config_payload(session_id: UUID) -> str:
+def _config_payload(
+    session_id: UUID,
+    *,
+    vad: str = "deterministic",
+    stt: str = "deterministic",
+    translator: str = "deterministic",
+    tts: str = "deterministic",
+) -> str:
     return ConfigMessage(
         session_id=session_id,
         mode="rx",
         source_lang="en",
         target_lang="es",
-        vad="silero-vad",
-        stt="faster-whisper",
-        translator="opus-mt",
-        tts="kokoro",
+        vad=vad,
+        stt=stt,
+        translator=translator,
+        tts=tts,
         audio_config={
             "sample_rate": 16000,
             "channels": 1,
