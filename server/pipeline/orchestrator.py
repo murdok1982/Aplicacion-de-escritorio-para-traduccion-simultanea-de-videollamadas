@@ -621,15 +621,13 @@ class PipelineOrchestrator:
                 if not first_chunk:
                     clause.metrics.tts_ms += (time.perf_counter() - started) * 1000.0
 
-                # RTT LAN simulado: se duerme de verdad (yield cooperativo) y se
-                # registra el valor configurado, no el jitter del planificador.
                 clause.metrics.network_ms = self.network_rtt_ms
-                if self.network_rtt_ms > 0.0:
+                if not cancelled_mid_clause and self.network_rtt_ms > 0.0:
                     await asyncio.sleep(self.network_rtt_ms / 1000.0)
 
                 started = time.perf_counter()
                 self._emit_event(
-                    "duck", {"action": "stop", "stream": "rx", "clause_id": clause.id}
+                    "duck", {"action": "stop", "stream": self.stream_mode, "clause_id": clause.id}
                 )
                 clause.metrics.render_ms += (time.perf_counter() - started) * 1000.0
 
