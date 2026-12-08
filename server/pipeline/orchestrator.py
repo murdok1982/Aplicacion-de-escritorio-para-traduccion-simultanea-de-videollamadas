@@ -405,11 +405,14 @@ class PipelineOrchestrator:
     def _prepare_session(self) -> None:
         """Reinicia el estado de la sesión antes de arrancar las tareas."""
         self.vad.reset()
+        self.language_intel.reset()
         self.metrics = StageMetrics()
         self.metrics_history.clear()
         self.last_metrics = None
         self._cancelled = False
+        self._tts_cancel_epoch = 0
         self._clause_counter = 0
+        self._latest_clause_id = -1
         self._current_clause = None
         self._capture_accum = 0.0
         self._vad_accum = 0.0
