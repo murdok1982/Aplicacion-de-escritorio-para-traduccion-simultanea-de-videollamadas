@@ -50,50 +50,63 @@ from shared.protocol import AudioFrame, ProtocolError, decode_frame
 
 from .config import ServerSettings
 from .health import HealthApp, HealthState, make_health_app
+from .pipeline.base import PipelineError
+from .session import AdapterFactoryFn, ManagedSession, SessionManager
 
 logger = logging.getLogger("babelpipe.server")
+_BEARER_LOG_RE = re.compile(r"(Authorization:\s*Bearer\s+)\S+", re.IGNORECASE)
+
+
+class _BearerRedactingFilter(logging.Filter):
+    """Evita que logs DEBUG de ``websockets`` expongan tokens Bearer."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            rendered = record.getMessage()
+        except Exception:
+            rendered = str(record.msg)
+        if "bearer" in rendered.lower():
+            record.msg = _BEARER_LOG_RE.sub(r"\1***", rendered)
+            record.args = ()
+        return True
+
+
+def _ensure_ws_log_redaction() -> None:
+    for name in (
+        "websockets",
+        "websockets.client",
+        "websockets.server",
+        "websockets.asyncio.client",
+        "websockets.asyncio.server",
+    ):
+        ws_logger = logging.getLogger(name)
+        if not any(isinstance(f, _BearerRedactingFilter) for f in ws_logger.filters):
+            ws_logger.addFilter(_BearerRedactingFilter())
+
+
+_ensure_ws_log_redaction()
 
 RATE_LIMIT_WINDOW_SECONDS = 1.0
 
 
 @dataclass
-class SessionState:
-    """Estado por conexión: configuración, dedup de sequence y límite de tasa."""
-
-    session_id: UUID
-    mode: str = "rx"
-    source_lang: str = ""
-    target_lang: str = ""
-    configured: bool = False
-    frames_received: int = 0
-    last_seq: dict[int, int] = field(default_factory=dict)
-    recent_messages: deque[float] = field(default_factory=deque)
-
-    def reset(self) -> None:
-        """Limpia la segmentación y los contadores de la sesión."""
-        self.configured = False
-        self.frames_received = 0
-        self.last_seq.clear()
-        self.recent_messages.clear()
-
-
-@dataclass
 class ServerContext:
-    """Estado compartido por todas las conexiones del servidor."""
+    """Estado compartido del servidor: configuración, salud y ``SessionManager``."""
 
     settings: ServerSettings
     health: HealthState
-    sessions: dict[UUID, SessionState] = field(default_factory=dict)
+    sessions: SessionManager
 
 
 @dataclass
 class ServerHandle:
     """Servidor WS y aplicación de salud ya arrancados."""
 
-    server: WebSocketServer
+    server: AsyncWSServer
     health_app: HealthApp
     settings: ServerSettings
     health: HealthState
+    sessions: SessionManager
 
     @property
     def port(self) -> int:
