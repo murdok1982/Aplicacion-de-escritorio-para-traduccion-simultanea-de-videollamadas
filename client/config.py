@@ -1,25 +1,28 @@
-"""Configuración persistente del cliente BabelPipe (REQ-07, AC-12).
+"""Configuración persistente unificada del cliente BabelPipe (REQ-07, AC-12).
 
-Contrato (ARCHITECTURE.md §3 ``AppConfig``, §6):
+Contrato (ARCHITECTURE.md §2, §3, §6):
 * Esquema Pydantic v2 estricto (``extra="forbid"`` + ``strict=True``) con el token
   como :class:`~pydantic.SecretStr`; nunca aparece en ``repr`` ni se serializa.
 * Carga por capas, de menor a mayor prioridad:
-  **valores por defecto < config.toml < variables BABELPIPE_* < overrides explícitos**.
-* Solo dependencias ya fijadas: ``pydantic`` y la stdlib (``tomllib``, ``os``).
-  No se usa ``pydantic-settings`` ni se instala nada en tiempo de ejecución.
-
-Los errores de validación se traducen a :class:`ConfigError` con mensajes
-accionables construidos únicamente a partir de la ruta del campo y del tipo de
-error: jamás del valor de entrada. Así un token inválido no puede filtrarse en
-un mensaje, log o stack trace.
+  **valores por defecto < config.toml < variables BABELPIPE_* < overrides CLI**.
+* Precedencia de variables de entorno: las variables canónicas
+  (``BABELPIPE_SERVER_HOST``, ``BABELPIPE_SERVER_PORT``, ``BABELPIPE_SERVER_TOKEN``,
+  ``BABELPIPE_PIPELINE_*``, ``BABELPIPE_AUDIO_*``, ``BABELPIPE_MODEL_*``) tienen
+  prioridad sobre los alias heredados (``BABELPIPE_HOST``, ``BABELPIPE_PORT``,
+  ``BABELPIPE_TOKEN``, etc.), que emiten una advertencia de migración sin revelar
+  nunca valores secretos.
+* En hosts remotos (fuera de localhost), se exige ``token`` y ``secure=True``
+  (TLS ``wss://`` obligatorio por seguridad en tránsito).
 """
 
 from __future__ import annotations
 
 import ipaddress
 import json
+import logging
 import os
 import tomllib
+import warnings
 from collections.abc import Mapping
 from copy import deepcopy
 from pathlib import Path
