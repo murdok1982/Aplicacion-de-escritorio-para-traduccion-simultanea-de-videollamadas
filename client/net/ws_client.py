@@ -297,8 +297,10 @@ class WSClient:
         self._inbound: asyncio.Queue[ControlMessage | object] = asyncio.Queue(
             maxsize=max(self.settings.queue_maxsize, 16)
         )
-        self._seen_sequences: deque[int] = deque(maxlen=_SEEN_SEQUENCES)
-        self._seen_set: set[int] = set()
+        self._seen_audio_sequences: deque[tuple[int, int]] = deque(maxlen=_SEEN_SEQUENCES)
+        self._seen_audio_set: set[tuple[int, int]] = set()
+        self._seen_tts_sequences: deque[int] = deque(maxlen=_SEEN_SEQUENCES)
+        self._seen_tts_set: set[int] = set()
         self._stopping = asyncio.Event()
         self._connected = asyncio.Event()
         self._handshake_signal = asyncio.Event()
