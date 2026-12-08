@@ -202,7 +202,7 @@ async def test_frame_con_magic_invalido_devuelve_schema_y_no_cierra(server: Serv
 
 @pytest.mark.asyncio
 async def test_frame_con_sample_rate_incorrecto_devuelve_format(server: ServerHandle) -> None:
-    async with websockets.connect(_uri(server, TOKEN)) as websocket:
+    async with websockets.connect(_uri(server), extra_headers=_headers(TOKEN)) as websocket:
         await websocket.send(_raw_frame(sample_rate=48000))
         error = parse_control_message(await websocket.recv())
         assert error.type == "error"
