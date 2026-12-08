@@ -146,11 +146,12 @@ class _StrictModel(BaseModel):
 
 
 class ServerConfig(_StrictModel):
-    """Frontera del servidor de inferencia (ARCHITECTURE.md §3 / §6)."""
+    """Frontera del servidor de inferencia (ARCHITECTURE.md §2 / §6)."""
 
     host: str = Field(default=DEFAULT_HOST, min_length=1, max_length=253)
     port: int = Field(default=DEFAULT_PORT, ge=1024, le=65535)
     token: SecretStr | None = None
+    secure: bool | None = None
 
     @field_validator("host")
     @classmethod
