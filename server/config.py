@@ -91,6 +91,23 @@ class ServerSettings(BaseModel):
     health_host: str = "127.0.0.1"
     health_port: int = Field(default=0, ge=0, le=65535)
 
+    # Defaults de pipeline del servidor (el cliente puede negociar adaptadores por sesión)
+    source_lang: str = Field(default="en", min_length=2, max_length=10)
+    target_lang: str = Field(default="es", min_length=2, max_length=10)
+    vad: str = Field(default="silero-vad", min_length=1, max_length=64)
+    stt: str = Field(default="faster-whisper", min_length=1, max_length=64)
+    translator: str = Field(default="opus-mt", min_length=1, max_length=64)
+    tts: str = Field(default="kokoro", min_length=1, max_length=64)
+    stt_path: str = ""
+    translator_path: str = ""
+    tts_path: str = ""
+    llm_base_url: str = "http://127.0.0.1:11434/v1"
+    llm_model: str = "llama3.2"
+    llm_api_key: SecretStr = SecretStr("ollama")
+    llm_allowed_hosts: tuple[str, ...] = ()
+    network_rtt_ms: float = Field(default=0.0, ge=0.0, le=1000.0)
+    queue_maxsize: int = Field(default=50, ge=1, le=10_000)
+
     @field_validator("ws_path")
     @classmethod
     def _normalize_ws_path(cls, value: str) -> str:
