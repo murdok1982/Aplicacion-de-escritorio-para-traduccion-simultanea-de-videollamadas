@@ -186,145 +186,191 @@ def _rate_limited(session: ManagedSession, settings: ServerSettings, now: float)
     return False
 
 
-def _register_session(
-    ctx: ServerContext,
-    session: SessionState,
-    config: ConfigMessage,
-) -> bool:
-    """Asocia la configuración a la conexión; ``False`` si hay saturación."""
-    old_id = session.session_id
-    new_id = config.session_id
-    was_registered = ctx.sessions.get(old_id) is session
-
-    if new_id != old_id or not was_registered:
-        if was_registered:
-            ctx.sessions.pop(old_id, None)
-        if new_id not in ctx.sessions and len(ctx.sessions) >= ctx.settings.max_sessions:
-            return False
-        ctx.sessions[new_id] = session
-
-    session.session_id = new_id
-    session.reset()
-    session.mode = config.mode
-    session.source_lang = config.source_lang
-    session.target_lang = config.target_lang
-    session.configured = True
-    ctx.health.set_active_sessions(len(ctx.sessions))
-    ctx.health.set_models([])
-    return True
-
-
-def _drop_session(ctx: ServerContext, session: SessionState | None) -> None:
-    if session is None:
+async def _send_loop(websocket: ServerConnection, session: ManagedSession) -> None:
+    """Único escritor del socket: conserva el orden FIFO de eventos y audio TTS."""
+    try:
+        while True:
+            item = await session.outbound_queue.get()
+            if item is None:
+                return
+            if isinstance(item, bytes):
+                await websocket.send(item)
+            elif isinstance(item, BaseModel):
+                await websocket.send(item.model_dump_json())
+    except ConnectionClosed:
         return
-    if ctx.sessions.get(session.session_id) is session:
-        ctx.sessions.pop(session.session_id, None)
-        ctx.health.set_active_sessions(len(ctx.sessions))
 
 
 async def _handle_text(
     raw: str,
-    websocket: WebSocketServerProtocol,
-    session: SessionState,
+    websocket: ServerConnection,
+    session: ManagedSession,
     ctx: ServerContext,
 ) -> None:
     try:
         message = parse_control_message(raw)
     except ValueError as exc:
-        await _send_error(websocket, "SCHEMA", str(exc))
+        _send_error(session, "SCHEMA", str(exc))
         return
 
     if isinstance(message, ConfigMessage):
-        if not _register_session(ctx, session, message):
-            await _send_error(websocket, "SESSION_LIMIT", "max_sessions alcanzado")
+        try:
+            accepted, models = await ctx.sessions.configure_session(session, message)
+        except PipelineError as exc:
+            _send_error(session, exc.code, exc.message)
+            return
+        if not accepted:
+            _send_error(session, "SESSION_LIMIT", "max_sessions alcanzado")
             await websocket.close(code=1008, reason="SESSION_LIMIT")
             return
-        await _send_json(websocket, ReadyMessage(models=[], session_id=message.session_id))
+        session.emit(ReadyMessage(models=models, session_id=message.session_id))
     elif isinstance(message, PingMessage):
-        await _send_json(websocket, PongMessage(ts=message.ts))
+        session.emit(PongMessage(ts=message.ts))
     elif isinstance(message, ResetMessage):
-        target = ctx.sessions.get(message.session_id)
-        if target is not None:
-            target.reset()
-        session.reset()
+        await ctx.sessions.reset_session(session, message.session_id)
+    elif isinstance(message, ReconnectMessage):
+        merged_seq = ctx.sessions.apply_reconnect(session, message)
+        session.emit(
+            ReconnectMessage(
+                retry_after_ms=0,
+                session_id=message.session_id,
+                last_seq=merged_seq,
+            )
+        )
+    elif isinstance(message, PttMessage):
+        session.ptt_active = message.active
+        if not message.active and session.orchestrator is not None:
+            session.orchestrator.cancel_active_tts()
+    elif isinstance(message, AudioConfigMessage):
+        session.audio_configured = True
     else:
-        await _send_error(
-            websocket,
+        _send_error(
+            session,
             "SCHEMA",
             f"mensaje '{message.type}' no aceptado desde el cliente",
         )
 
 
+async def _ensure_default_session(session: ManagedSession, ctx: ServerContext) -> bool:
+    """Inicializa una sesión con los defaults del servidor si llegan frames sin Config."""
+    if session.configured:
+        return True
+    default_cfg = ConfigMessage(
+        session_id=session.session_id,
+        mode="rx",
+        source_lang=ctx.settings.source_lang,
+        target_lang=ctx.settings.target_lang,
+        vad=ctx.settings.vad,
+        stt=ctx.settings.stt,
+        translator=ctx.settings.translator,
+        tts=ctx.settings.tts,
+        audio_config=AudioConfigMessage(),
+    )
+    try:
+        accepted, _models = await ctx.sessions.configure_session(session, default_cfg)
+    except PipelineError as exc:
+        _send_error(session, exc.code, exc.message)
+        return False
+    return accepted
+
+
 async def _handle_binary(
     raw: bytes,
-    websocket: WebSocketServerProtocol,
-    session: SessionState,
+    session: ManagedSession,
+    ctx: ServerContext,
 ) -> None:
     try:
         frame: AudioFrame = decode_frame(raw)
     except ProtocolError as exc:
-        await _send_error(websocket, exc.code, exc.message)
+        _send_error(session, exc.code, exc.message)
         return
 
-    last = session.last_seq.get(frame.stream_id)
-    if last is not None and frame.sequence <= last:
+    if not session.configured and not await _ensure_default_session(session, ctx):
         return
-
-    session.last_seq[frame.stream_id] = frame.sequence
-    session.frames_received += 1
+    ctx.sessions.accept_frame(session, frame)
 
 
 async def connection_handler(
-    websocket: WebSocketServerProtocol,
-    path: str | None = None,
+    websocket: ServerConnection,
     *,
     ctx: ServerContext,
 ) -> None:
-    """Handler de conexión: autentica y despacha cada frame recibido."""
-    request_path = _path_of(websocket, path)
+    """Handler de conexión: autentica, arranca escritor FIFO y despacha frames."""
+    request_path = _request_path(websocket)
     if urlsplit(request_path).path.rstrip("/") != ctx.settings.ws_path.rstrip("/"):
         await websocket.close(code=1008, reason="INVALID_PATH")
         return
-    if not _authorized(request_path, websocket, ctx.settings):
+    if not _authorized(websocket, ctx.settings):
         await websocket.close(code=1008, reason="AUTH_FAILED")
         return
 
-    session = SessionState(session_id=uuid4())
+    session = ManagedSession(session_id=uuid4())
+    sender_task = asyncio.create_task(
+        _send_loop(websocket, session),
+        name=f"babelpipe-srv-send-{str(session.session_id)[:8]}",
+    )
     try:
         async for raw in websocket:
             if _rate_limited(session, ctx.settings, monotonic()):
-                await _send_error(
-                    websocket,
+                _send_error(
+                    session,
                     "RATE_LIMIT",
                     "demasiados mensajes por segundo",
                 )
                 continue
             if isinstance(raw, bytes):
-                await _handle_binary(raw, websocket, session)
+                await _handle_binary(raw, session, ctx)
             else:
                 await _handle_text(raw, websocket, session, ctx)
     except ConnectionClosed:
         logger.debug("conexión WS cerrada: %s", session.session_id)
     finally:
-        _drop_session(ctx, session)
+        await ctx.sessions.drop_session(session)
+        session.emit(None)
+        if not sender_task.done():
+            with suppress(asyncio.CancelledError):
+                await asyncio.wait_for(sender_task, timeout=2.0)
+            if not sender_task.done():
+                sender_task.cancel()
+                await asyncio.gather(sender_task, return_exceptions=True)
+
+
+def _build_ssl_context(settings: ServerSettings) -> ssl.SSLContext | None:
+    if not settings.tls_certfile:
+        return None
+    ssl_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ssl_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ssl_ctx.load_cert_chain(certfile=settings.tls_certfile, keyfile=settings.tls_keyfile)
+    return ssl_ctx
 
 
 async def create_server(
     settings: ServerSettings | None = None,
     health: HealthState | None = None,
+    *,
+    adapter_factory: AdapterFactoryFn | None = None,
 ) -> ServerHandle:
     """Arranca WS y health-check; devuelve el handle con los puertos reales."""
     current_settings = settings if settings is not None else ServerSettings.from_env()
     current_health = health if health is not None else HealthState()
-    ctx = ServerContext(settings=current_settings, health=current_health)
+    session_manager = SessionManager(
+        current_settings, current_health, adapter_factory=adapter_factory
+    )
+    ctx = ServerContext(
+        settings=current_settings,
+        health=current_health,
+        sessions=session_manager,
+    )
     handler = functools.partial(connection_handler, ctx=ctx)
+    ssl_context = _build_ssl_context(current_settings)
 
-    server = await websockets.serve(
+    server = await ws_serve(
         handler,
         current_settings.host,
         current_settings.port,
         ping_interval=current_settings.ping_interval,
         max_size=current_settings.max_frame_bytes,
+        ssl=ssl_context,
     )
     health_app = make_health_app(
         current_health,
