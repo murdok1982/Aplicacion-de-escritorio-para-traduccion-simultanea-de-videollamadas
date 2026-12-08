@@ -834,6 +834,30 @@ class SubtitleOverlay:
         return self._level
 
     @property
+    def translated_text(self) -> str:
+        return self._translated_text
+
+    @property
+    def privacy_status(self) -> PrivacyIndicator:
+        return self._privacy_status
+
+    @property
+    def opacity(self) -> float:
+        return self._opacity
+
+    @property
+    def position(self) -> OverlayPosition:
+        return self._position
+
+    @property
+    def font_size(self) -> int:
+        return self._font_size
+
+    @property
+    def compact_mode(self) -> bool:
+        return self._compact_mode
+
+    @property
     def cta(self) -> str | None:
         """Texto del CTA visible en el estado empty, si aplica."""
         return self._cta
