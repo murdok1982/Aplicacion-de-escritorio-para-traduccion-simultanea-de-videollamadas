@@ -194,6 +194,8 @@ class WSClientSettings(BaseModel):
     def _validate_backoff(self) -> WSClientSettings:
         if self.max_backoff_ms < self.initial_backoff_ms:
             raise ValueError("max_backoff_ms debe ser >= initial_backoff_ms")
+        if self.host not in _LOCAL_HOSTS and not self.secure:
+            raise ValueError("secure=True (wss://) es obligatorio para hosts remotos")
         return self
 
 
