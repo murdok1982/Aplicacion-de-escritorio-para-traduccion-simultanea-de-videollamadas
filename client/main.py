@@ -29,22 +29,30 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import importlib.util
 import inspect
+import json
 import logging
 import math
 import os
+import platform
 import re
 import signal
+import statistics
 import time
+import tracemalloc
+import urllib.request
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from client.audio.backend import PipeWireBackend
 from client.audio.ducking import (
     DEFAULT_DUCK_LEVEL,
     DEFAULT_RAMP_MS,
