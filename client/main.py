@@ -61,6 +61,7 @@ from client.audio.ducking import (
     DuckingMixer,
 )
 from client.audio.pipewire_graph import RX_SINK_NAME, PipeWireGraph
+from client.audio.ptt import PushToTalk
 from client.audio.resampler import resample_to_48k
 from client.audio.transport import (
     AudioProcess,
