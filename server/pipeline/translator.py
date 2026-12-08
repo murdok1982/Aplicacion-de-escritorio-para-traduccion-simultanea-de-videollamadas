@@ -40,11 +40,13 @@ from pydantic import SecretStr
 from .base import PipelineError, Segment, Translator
 
 __all__ = [
+    "CircuitBreakerOpenError",
     "DEFAULT_LLM_BASE_URL",
     "DEFAULT_LLM_MODEL",
     "DeterministicTranslator",
     "LLMTranslator",
     "OpusMTTranslator",
+    "ResilientTranslator",
     "validate_model_name",
 ]
 
