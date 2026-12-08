@@ -350,6 +350,8 @@ class RxStream:
                 else:
                     self._metrics.duck_stops += 1
                 await _invoke(self.on_duck, message)
+            elif isinstance(message, TtsChunkMessage):
+                await _invoke(self.on_tts_chunk, message)
             elif isinstance(message, ErrorMessage):
                 self._metrics.errors += 1
                 await _invoke(self.on_error, message)
