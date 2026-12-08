@@ -59,28 +59,39 @@ Todas usan el prefijo `BABELPIPE_*`. La tabla completa está en `.env.example` y
 | `BABELPIPE_MODEL_TRANSLATOR_PATH` | *(vacío)* | Ruta al modelo de traducción |
 | `BABELPIPE_MODEL_TTS_PATH` | *(vacío)* | Ruta al modelo TTS |
 
-También están disponibles `BABELPIPE_PIPELINE_STT`, `BABELPIPE_PIPELINE_TRANSLATOR` y `BABELPIPE_PIPELINE_TTS` para seleccionar el adaptador.
+También están disponibles `BABELPIPE_PIPELINE_VAD`, `BABELPIPE_PIPELINE_STT`, `BABELPIPE_PIPELINE_TRANSLATOR` y `BABELPIPE_PIPELINE_TTS` para seleccionar el adaptador. La precedencia canónica es `CLI > variables de entorno > config.toml > defaults`.
 
 ## Ejecución
 
 Comandos instalados por `uv sync` (entry points declarados en `pyproject.toml`):
 
 ```bash
-# Cliente: crear nodos, ejecutar y limpiar al salir
+# Cliente: modos explícitos
+babelpipe-client setup
+babelpipe-client video
+babelpipe-client call
+babelpipe-client diagnostics --json
+babelpipe-client benchmark --clauses 10
+babelpipe-client teardown
+
+# Flags heredados equivalentes (--setup / --run / --teardown)
 babelpipe-client --setup
 babelpipe-client --run
 babelpipe-client --teardown
 
-# Servidor de inferencia
+# Servidor de inferencia (conectado a SessionManager + PipelineOrchestrator)
 babelpipe-server
 ```
 
 Equivalentes sin instalar los scripts (útiles durante el desarrollo):
 
 ```bash
-uv run python -m client.main --setup
-uv run python -m client.main --run
-uv run python -m client.main --teardown
+uv run python -m client.main setup
+uv run python -m client.main video
+uv run python -m client.main call --tx-source-lang es --tx-target-lang en
+uv run python -m client.main diagnostics --json
+uv run python -m client.main benchmark --clauses 10
+uv run python -m client.main teardown
 uv run python -m server.main
 ```
 
