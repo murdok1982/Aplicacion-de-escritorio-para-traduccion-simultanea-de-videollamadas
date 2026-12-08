@@ -35,8 +35,14 @@ from types import MappingProxyType
 from typing import Any, Final, Literal, Protocol
 
 OverlayState = Literal["listening", "empty", "error"]
+OverlayPosition = Literal["top", "bottom", "floating"]
+PrivacyIndicator = Literal["LOCAL_PRIVATE", "MIC_CAPTURE_ACTIVE", "REMOTE_AUDIO_TX"]
 
 _VALID_STATES: Final[frozenset[str]] = frozenset({"listening", "empty", "error"})
+_VALID_POSITIONS: Final[frozenset[str]] = frozenset({"top", "bottom", "floating"})
+_VALID_PRIVACY: Final[frozenset[str]] = frozenset(
+    {"LOCAL_PRIVATE", "MIC_CAPTURE_ACTIVE", "REMOTE_AUDIO_TX"}
+)
 MAX_SUBTITLE_CHARS: Final[int] = 2000  # shared.models.SubtitleMessage.text
 
 EMPTY_MESSAGE: Final[str] = "Sin audio detectado — enruta una app a Translator_Rx_Sink"
