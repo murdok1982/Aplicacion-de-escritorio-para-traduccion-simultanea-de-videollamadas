@@ -121,52 +121,61 @@ class ServerHandle:
         return self.health_app.port
 
     async def close(self) -> None:
-        """Detiene el health-check y cierra el WebSocket sin dejar puertos."""
+        """Detiene sesiones, health-check y cierra el WebSocket sin dejar puertos."""
+        await self.sessions.close_all()
         self.health_app.stop()
         self.server.close()
         await self.server.wait_closed()
 
 
-def _path_of(websocket: WebSocketServerProtocol, path: str | None) -> str:
-    if path is not None:
-        return path
-    value: Any = getattr(websocket, "path", "")
-    return value if isinstance(value, str) else ""
+def _request_path(websocket: ServerConnection) -> str:
+    req: Any = getattr(websocket, "request", None)
+    if req is not None:
+        path = getattr(req, "path", "")
+        if isinstance(path, str):
+            return path
+    return ""
 
 
-def _authorized(
-    path: str,
-    websocket: WebSocketServerProtocol,
-    settings: ServerSettings,
-) -> bool:
-    """Comprueba el token de query o de ``Authorization: Bearer``.
+def _request_header(websocket: ServerConnection, name: str) -> str:
+    req: Any = getattr(websocket, "request", None)
+    if req is not None:
+        headers = getattr(req, "headers", None)
+        if headers is not None:
+            val = headers.get(name, "")
+            return str(val)
+    return ""
 
-    Un servidor sin token configurado solo puede darse en localhost (garantía
-    de :class:`ServerSettings`) y arranca en modo desarrollo local.
-    """
+
+def _authorized(websocket: ServerConnection, settings: ServerSettings) -> bool:
+    """Comprueba ``Authorization: Bearer`` (y query ``?token=`` solo si se habilita)."""
     token: SecretStr | None = settings.token
     if token is None:
         return True
 
     expected = token.get_secret_value()
-    candidates = parse_qs(urlsplit(path).query).get("token", [])
-    header = websocket.request_headers.get("Authorization", "")
+    candidates: list[str] = []
+    header = _request_header(websocket, "Authorization")
     if header.lower().startswith("bearer "):
         candidates.append(header[7:].strip())
+
+    if settings.allow_query_token:
+        path = _request_path(websocket)
+        query_tokens = parse_qs(urlsplit(path).query).get("token", [])
+        if query_tokens:
+            logger.warning("ws_query_token_deprecated")
+            candidates.extend(query_tokens)
+
     return any(hmac.compare_digest(expected, candidate) for candidate in candidates)
 
 
-async def _send_json(websocket: WebSocketServerProtocol, message: BaseModel) -> None:
-    await websocket.send(message.model_dump_json())
+def _send_error(session: ManagedSession, code: str, message: str) -> None:
+    """Encola un ``error`` acotado y sin trazas de ejecución."""
+    safe = " ".join(str(message).split())[:2000] or "error"
+    session.emit(ErrorMessage(code=code, message=safe))
 
 
-async def _send_error(websocket: WebSocketServerProtocol, code: str, message: str) -> None:
-    """Envía un ``error`` con mensaje acotado y sin trazas de ejecución."""
-    safe = " ".join(str(message).split())[:2000]
-    await _send_json(websocket, ErrorMessage(code=code, message=safe or "error"))
-
-
-def _rate_limited(session: SessionState, settings: ServerSettings, now: float) -> bool:
+def _rate_limited(session: ManagedSession, settings: ServerSettings, now: float) -> bool:
     """Ventana deslizante de un segundo sobre el número de mensajes."""
     window = session.recent_messages
     while window and now - window[0] >= RATE_LIMIT_WINDOW_SECONDS:
