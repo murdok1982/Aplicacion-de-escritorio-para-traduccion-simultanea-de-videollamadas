@@ -461,7 +461,6 @@ class VideoModeOrchestrator:
                 await asyncio.gather(*tuple(self._callback_tasks), return_exceptions=True)
             self._callback_tasks.clear()
             self._ws_client.on_audio_frame = previous_audio
-            self._ws_client._handle_text = previous_text  # type: ignore[method-assign]
             if self._transport_started:
                 self._transport.stop()
                 self._transport_started = False
