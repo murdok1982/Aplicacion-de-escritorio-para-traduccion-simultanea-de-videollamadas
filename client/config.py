@@ -394,7 +394,6 @@ def _describe_validation(exc: ValidationError) -> str:
     for error in exc.errors():
         error_type = str(error.get("type", ""))
         if error_type == "value_error":
-            # Mensajes escritos por nuestros validadores: nunca interpolan valores.
             details.append(str(error.get("msg", "validación de modelo inválida")))
             continue
         location = ".".join(str(part) for part in error.get("loc", ())) or "configuración"
