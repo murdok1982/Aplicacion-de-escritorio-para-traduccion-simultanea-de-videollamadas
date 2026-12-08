@@ -35,15 +35,16 @@ import inspect
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Annotated, Any, Generic, Literal, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from shared.models import LanguageCode
+from shared.models import LanguageCode, StreamName
 
 from .base import STT, TTS, VAD, AudioChunk, PipelineError, Segment, Translator
+from .language_intel import LanguageIntelEngine
 
 __all__ = [
     "NonBlockingQueue",
