@@ -261,6 +261,7 @@ _DEFAULTS: dict[str, Any] = {
     "pipeline": {
         "source_lang": DEFAULT_SOURCE_LANG,
         "target_lang": DEFAULT_TARGET_LANG,
+        "vad": DEFAULT_VAD,
         "stt": DEFAULT_STT,
         "translator": DEFAULT_TRANSLATOR,
         "tts": DEFAULT_TTS,
