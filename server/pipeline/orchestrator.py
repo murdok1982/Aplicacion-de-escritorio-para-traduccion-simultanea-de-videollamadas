@@ -588,16 +588,16 @@ class PipelineOrchestrator:
                 if isinstance(item, _EndOfStream):
                     break
                 clause = item.clause
+                epoch = self._tts_cancel_epoch
+                if clause.id < self._latest_clause_id and not self.tts_queue.queue.empty():
+                    continue
                 started = time.perf_counter()
                 self._emit_event(
-                    "duck", {"action": "start", "stream": "rx", "clause_id": clause.id}
+                    "duck", {"action": "start", "stream": self.stream_mode, "clause_id": clause.id}
                 )
                 clause.metrics.render_ms += (time.perf_counter() - started) * 1000.0
 
                 started = time.perf_counter()
-                # Los adaptadores pueden devolver directamente un
-                # ``AsyncIterator`` (async generator) o una corrutina que lo
-                # produce (mock); se normalizan ambos contratos aquí.
                 produced = self.tts.synthesize_stream(item.segment)
                 stream: AsyncIterator[bytes]
                 if inspect.isawaitable(produced):
