@@ -73,6 +73,29 @@ from client.overlay.subtitle_window import (
 )
 
 PanelState = Literal["listening", "empty", "error"]
+PrivacyStatus = Literal["LOCAL_PRIVATE", "MIC_CAPTURE_ACTIVE", "REMOTE_AUDIO_TX"]
+
+
+@dataclass(slots=True)
+class PanelTelemetry:
+    """Telemetría operativa expuesta por el panel de control (Fase 5)."""
+
+    server_status: str = "disconnected"
+    pipewire_status: str = "unknown"
+    input_device: str = "@DEFAULT_SOURCE@"
+    output_device: str = "@DEFAULT_SINK@"
+    mode: Literal["video", "call"] = "video"
+    stt_model: str = "faster-whisper"
+    translator_model: str = "opus-mt"
+    tts_model: str = "kokoro"
+    latency_ms: float = 0.0
+    cpu_percent: float = 0.0
+    ram_mb: float = 0.0
+    gpu_status: str = "cpu"
+    connection_quality: str = "unknown"
+    aec_active: bool = True
+    ptt_state: str = "PTT_IDLE"
+    privacy_status: PrivacyStatus = "LOCAL_PRIVATE"
 
 _VALID_STATES: Final[frozenset[str]] = frozenset({"listening", "empty", "error"})
 PANEL_STATE_VALUES: Final[tuple[str, ...]] = tuple(sorted(_VALID_STATES))
