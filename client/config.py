@@ -455,13 +455,9 @@ def load_settings(
 
 
 def dump_example() -> str:
-    """Devuelve el texto de un ``config.toml.example`` sin secretos.
-
-    Es una función pura: **no escribe ni sobreescribe ningún fichero**. El token
-    se documenta como variable de entorno, nunca como valor del fichero.
-    """
+    """Devuelve el texto de un ``config.toml.example`` sin secretos."""
     header = (
-        "# BabelPipe — plantilla de configuración (ARCHITECTURE.md §3)\n"
+        "# BabelPipe — plantilla de configuración (ARCHITECTURE.md §2)\n"
         "# Copiar a config.toml. Sin secretos reales.\n"
         "# El token se configura fuera del repo con BABELPIPE_SERVER_TOKEN.\n\n"
     )
