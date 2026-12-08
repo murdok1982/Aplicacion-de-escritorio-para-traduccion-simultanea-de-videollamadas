@@ -694,10 +694,13 @@ class WSClient:
                     self._handle_text(raw)
         except ConnectionClosed as exc:
             close_code = exc.rcvd.code if exc.rcvd is not None else 1006
+            reason = exc.rcvd.reason if exc.rcvd is not None else ""
             logger.info(
                 "ws_closed",
                 extra={"code": close_code, "session_id": str(self._session_id)},
             )
+            if close_code == 1008 and "AUTH" in reason.upper():
+                self._fail(ClientAuthError("autenticación rechazada"))
 
     async def _ping_loop(self) -> None:
         interval = self.settings.ping_interval_s
