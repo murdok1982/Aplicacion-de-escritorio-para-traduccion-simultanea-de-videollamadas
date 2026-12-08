@@ -754,6 +754,15 @@ class SubtitleOverlay:
         self._state: OverlayState = "listening"
         self._message = LISTENING_MESSAGE
         self._subtitle_text = ""
+        self._translated_text = ""
+        self._source_lang = ""
+        self._target_lang = ""
+        self._latency_ms: int | None = None
+        self._privacy_status: PrivacyIndicator = "LOCAL_PRIVATE"
+        self._opacity = float(opacity)
+        self._position: OverlayPosition = position
+        self._font_size = font_size
+        self._compact_mode = compact_mode
         self._is_final = False
         self._level = 0.0
         self._cta: str | None = None
