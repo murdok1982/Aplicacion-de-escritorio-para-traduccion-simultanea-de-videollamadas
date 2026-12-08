@@ -95,7 +95,6 @@ from shared.models import (
     SubtitleMessage,
     TranslatedMessage,
     TtsChunkMessage,
-    parse_control_message,
 )
 from shared.protocol import AudioFrame
 
