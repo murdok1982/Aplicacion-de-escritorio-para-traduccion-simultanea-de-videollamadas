@@ -572,6 +572,7 @@ class PipelineOrchestrator:
                         "clause_id": item.clause.id,
                     },
                 )
+                self._latest_clause_id = max(self._latest_clause_id, item.clause.id)
                 self.tts_queue.enqueue(_WorkItem(segment=translated, clause=item.clause))
         except Exception:
             self._emit_stage_error("traducción")
