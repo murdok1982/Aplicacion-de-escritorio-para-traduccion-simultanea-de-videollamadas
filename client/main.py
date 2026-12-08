@@ -673,43 +673,303 @@ def _env_bool(name: str, default: bool) -> bool:
     raise ValueError(f"{name} debe ser un booleano, recibido {raw!r}")
 
 
-def _settings_from_env() -> tuple[VideoModeSettings, WSClientSettings, str]:
-    """Construye la configuración de producción validada desde variables de entorno."""
-    duck_raw = os.getenv("BABELPIPE_DUCK_LEVEL")
-    audio = VideoAudioSettings(
-        duck_level=float(duck_raw) if duck_raw is not None else DEFAULT_DUCK_LEVEL,
-        rx_sink=os.getenv("BABELPIPE_RX_SINK", RX_SINK_NAME),
-    )
-    pipeline = VideoPipelineSettings(
-        source_lang=os.getenv("BABELPIPE_SOURCE_LANG", "en"),
-        target_lang=os.getenv("BABELPIPE_TARGET_LANG", "es"),
-        vad=os.getenv("BABELPIPE_VAD", "mock-vad"),
-        stt=os.getenv("BABELPIPE_STT", "mock-stt"),
-        translator=os.getenv("BABELPIPE_TRANSLATOR", "mock-translator"),
-        tts=os.getenv("BABELPIPE_TTS", "mock-tts"),
-    )
-    physical_sink = os.getenv("BABELPIPE_PHYSICAL_SINK", "@DEFAULT_SINK@")
-    settings = VideoModeSettings(
-        audio=audio,
-        pipeline=pipeline,
+def _cli_overrides(args: argparse.Namespace) -> dict[str, Any]:
+    """Convierte flags CLI en capa de mayor prioridad (``CLI > env > toml > defaults``)."""
+    overrides: dict[str, Any] = {}
+    server: dict[str, Any] = {}
+    audio: dict[str, Any] = {}
+    pipeline: dict[str, Any] = {}
+    if getattr(args, "host", None) is not None:
+        server["host"] = args.host
+    if getattr(args, "port", None) is not None:
+        server["port"] = args.port
+    if getattr(args, "source_lang", None) is not None:
+        pipeline["source_lang"] = args.source_lang
+    if getattr(args, "target_lang", None) is not None:
+        pipeline["target_lang"] = args.target_lang
+    if getattr(args, "vad", None) is not None:
+        pipeline["vad"] = args.vad
+    if getattr(args, "stt", None) is not None:
+        pipeline["stt"] = args.stt
+    if getattr(args, "translator", None) is not None:
+        pipeline["translator"] = args.translator
+    if getattr(args, "tts", None) is not None:
+        pipeline["tts"] = args.tts
+    if getattr(args, "duck_level", None) is not None:
+        audio["duck_level"] = args.duck_level
+    if getattr(args, "ptt", None) is not None:
+        audio["ptt_enabled"] = args.ptt
+    if getattr(args, "aec", None) is not None:
+        audio["echo_cancel"] = args.aec
+    if server:
+        overrides["server"] = server
+    if audio:
+        overrides["audio"] = audio
+    if pipeline:
+        overrides["pipeline"] = pipeline
+    return overrides
+
+
+def _build_runtime_configs(
+    client_settings: ClientSettings,
+    *,
+    tx_source_lang: str | None = None,
+    tx_target_lang: str | None = None,
+) -> tuple[VideoModeSettings, CallModeSettings, WSClientSettings, WSClientSettings]:
+    """Construye los esquemas de vídeo, llamada y WS desde el contrato unificado."""
+    video_cfg = VideoModeSettings(
+        audio=VideoAudioSettings(
+            duck_level=client_settings.audio.duck_level,
+            rx_sink=client_settings.audio.rx_sink,
+        ),
+        pipeline=VideoPipelineSettings(
+            source_lang=client_settings.pipeline.source_lang,
+            target_lang=client_settings.pipeline.target_lang,
+            vad=client_settings.pipeline.vad,
+            stt=client_settings.pipeline.stt,
+            translator=client_settings.pipeline.translator,
+            tts=client_settings.pipeline.tts,
+        ),
         create_rx_sink=_env_bool("BABELPIPE_CREATE_RX_SINK", False),
     )
-    token = os.getenv("BABELPIPE_TOKEN")
-    ws_settings = WSClientSettings(
-        host=os.getenv("BABELPIPE_HOST", "127.0.0.1"),
-        port=int(os.getenv("BABELPIPE_PORT", "8765")),
-        token=SecretStr(token) if token else None,
-        secure=_env_bool("BABELPIPE_SECURE", False),
+    tx_src = tx_source_lang or client_settings.pipeline.target_lang
+    tx_dst = tx_target_lang or client_settings.pipeline.source_lang
+    call_cfg = CallModeSettings(
+        audio=CallAudioSettings(
+            ptt_enabled=client_settings.audio.ptt_enabled,
+            echo_cancel=client_settings.audio.echo_cancel,
+            duck_level=client_settings.audio.duck_level,
+            mic_source=client_settings.audio.mic_source,
+            physical_sink=client_settings.audio.physical_sink,
+        ),
+        pipeline=CallPipelineSettings(
+            rx_source_lang=client_settings.pipeline.source_lang,
+            rx_target_lang=client_settings.pipeline.target_lang,
+            tx_source_lang=tx_src,
+            tx_target_lang=tx_dst,
+        ),
+    )
+    ws_rx = WSClientSettings(
+        host=client_settings.server.host,
+        port=client_settings.server.port,
+        token=client_settings.server.token,
+        secure=client_settings.server.use_tls,
         mode="rx",
-        source_lang=pipeline.source_lang,
-        target_lang=pipeline.target_lang,
-        vad=pipeline.vad,
-        stt=pipeline.stt,
-        translator=pipeline.translator,
-        tts=pipeline.tts,
+        source_lang=client_settings.pipeline.source_lang,
+        target_lang=client_settings.pipeline.target_lang,
+        vad=client_settings.pipeline.vad,
+        stt=client_settings.pipeline.stt,
+        translator=client_settings.pipeline.translator,
+        tts=client_settings.pipeline.tts,
         ping_interval_s=None,
     )
-    return settings, ws_settings, physical_sink
+    ws_tx = WSClientSettings(
+        host=client_settings.server.host,
+        port=client_settings.server.port,
+        token=client_settings.server.token,
+        secure=client_settings.server.use_tls,
+        mode="tx",
+        source_lang=tx_src,
+        target_lang=tx_dst,
+        vad=client_settings.pipeline.vad,
+        stt=client_settings.pipeline.stt,
+        translator=client_settings.pipeline.translator,
+        tts=client_settings.pipeline.tts,
+        ping_interval_s=None,
+    )
+    return video_cfg, call_cfg, ws_rx, ws_tx
+
+
+def collect_diagnostics(settings: ClientSettings) -> dict[str, Any]:
+    """Inspecciona PipeWire, UI GTK4, extras de inferencia y salud del servidor."""
+    backend = PipeWireBackend()
+    pw_health = backend.health_check()
+
+    def _has_mod(name: str) -> bool:
+        return importlib.util.find_spec(name) is not None
+
+    gtk_ok = False
+    if _has_mod("gi"):
+        try:
+            import gi
+
+            gi.require_version("Gtk", "4.0")
+            gtk_ok = True
+        except (ImportError, ValueError):
+            gtk_ok = False
+
+    inference_mods = {
+        pkg: _has_mod(pkg)
+        for pkg in (
+            "silero_vad",
+            "faster_whisper",
+            "ctranslate2",
+            "openai",
+            "kokoro",
+            "misaki",
+            "pywhispercpp",
+        )
+    }
+    server_health: dict[str, Any] = {"reachable": False}
+    health_port = os.getenv("BABELPIPE_SERVER_HEALTH_PORT")
+    if health_port and health_port.isdigit():
+        url = f"http://{settings.server.host}:{int(health_port)}/healthz"
+        try:
+            with urllib.request.urlopen(url, timeout=1.5) as resp:
+                server_health = {"reachable": True, "status": resp.status}
+        except Exception as exc:
+            server_health = {"reachable": False, "reason": type(exc).__name__}
+
+    return {
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "pipewire": {
+            "healthy": pw_health.healthy,
+            "detail": pw_health.detail,
+            "tools": pw_health.tools,
+            "active_virtual_nodes": list(pw_health.active_virtual_nodes),
+        },
+        "ui_gtk4_available": gtk_ok,
+        "inference_packages": inference_mods,
+        "server": {
+            "host": settings.server.host,
+            "port": settings.server.port,
+            "tls": settings.server.use_tls,
+            "token_configured": settings.server.token is not None,
+            "healthz": server_health,
+        },
+        "config": {
+            "source_lang": settings.pipeline.source_lang,
+            "target_lang": settings.pipeline.target_lang,
+            "vad": settings.pipeline.vad,
+            "stt": settings.pipeline.stt,
+            "translator": settings.pipeline.translator,
+            "tts": settings.pipeline.tts,
+            "duck_level": settings.audio.duck_level,
+            "echo_cancel": settings.audio.echo_cancel,
+            "ptt_enabled": settings.audio.ptt_enabled,
+        },
+    }
+
+
+def _percentile(values: list[float], pct: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    idx = min(len(ordered) - 1, max(0, math.ceil((pct / 100.0) * len(ordered)) - 1))
+    return ordered[idx]
+
+
+async def run_benchmark(clauses: int = 10, network_rtt_ms: float = 0.0) -> dict[str, Any]:
+    """Ejecuta un benchmark real sobre el orquestador determinista y mide percentiles."""
+    from uuid import uuid4
+
+    from server.pipeline.base import AudioChunk
+    from server.pipeline.orchestrator import PipelineOrchestrator
+    from server.pipeline.stt import DeterministicSTT
+    from server.pipeline.translator import DeterministicTranslator
+    from server.pipeline.tts import DeterministicTTS
+    from server.pipeline.vad import EnergyVAD
+    from shared.constants import CHUNK_SAMPLES
+
+    if clauses <= 0:
+        raise ValueError("clauses debe ser > 0")
+
+    # Genera 1.0 s de voz sintética + 0.3 s de silencio a 16 kHz por cláusula
+    t_voice = np.arange(SAMPLE_RATE, dtype=np.float64) / SAMPLE_RATE
+    voice = np.rint(0.5 * 32767.0 * np.sin(2.0 * math.pi * 220.0 * t_voice)).astype("<i2")
+    silence = np.zeros(int(SAMPLE_RATE * 0.3), dtype="<i2")
+    clause_pcm = np.concatenate((voice, silence)).tobytes()
+    stride = CHUNK_SAMPLES * 2
+    chunks = [
+        AudioChunk(
+            pcm=clause_pcm[off : off + stride],
+            sequence=idx,
+            timestamp_ms=idx * CHUNK_MS,
+        )
+        for idx, off in enumerate(range(0, len(clause_pcm) - stride + 1, stride))
+    ]
+
+    orchestrator = PipelineOrchestrator(
+        vad=EnergyVAD(),
+        stt=DeterministicSTT(),
+        translator=DeterministicTranslator(source_lang="en", target_lang="es"),
+        tts=DeterministicTTS(),
+        queue_maxsize=256,
+        network_rtt_ms=network_rtt_ms,
+    )
+
+    stages = (
+        "capture_ms",
+        "vad_ms",
+        "stt_ms",
+        "translate_ms",
+        "tts_ms",
+        "network_ms",
+        "render_ms",
+        "total_ms",
+    )
+    samples_by_stage: dict[str, list[float]] = {name: [] for name in stages}
+    first_subtitle_ms: list[float] = []
+    first_tts_ms: list[float] = []
+    overruns = 0
+
+    tracemalloc.start()
+    try:
+        for _ in range(clauses):
+            async def _gen() -> Any:
+                for ch in chunks:
+                    yield ch
+
+            t0 = time.perf_counter()
+            sub_t: float | None = None
+            tts_t: float | None = None
+            async for event in orchestrator.process_session(uuid4(), "en", "es", _gen()):
+                if event.kind == "subtitle" and sub_t is None:
+                    sub_t = (time.perf_counter() - t0) * 1000.0
+                elif event.kind == "tts_audio" and tts_t is None:
+                    tts_t = (time.perf_counter() - t0) * 1000.0
+                elif event.kind == "error" and event.payload.get("code") == "OVERRUN":
+                    overruns += 1
+                elif event.kind == "metrics":
+                    for stage in stages:
+                        samples_by_stage[stage].append(float(event.payload[stage]))
+            if sub_t is not None:
+                first_subtitle_ms.append(sub_t)
+            if tts_t is not None:
+                first_tts_ms.append(tts_t)
+        _current_mem, peak_mem = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    totals = samples_by_stage["total_ms"]
+    jitter_ms = statistics.pstdev(totals) if len(totals) > 1 else 0.0
+    summary = {
+        "profile": "A_deterministic_in_process",
+        "clauses": clauses,
+        "network_rtt_ms": network_rtt_ms,
+        "overruns": overruns,
+        "jitter_ms": round(jitter_ms, 3),
+        "peak_traced_memory_kb": round(peak_mem / 1024.0, 2),
+        "first_subtitle_ms": {
+            "p50": round(_percentile(first_subtitle_ms, 50), 3),
+            "p95": round(_percentile(first_subtitle_ms, 95), 3),
+        },
+        "first_tts_ms": {
+            "p50": round(_percentile(first_tts_ms, 50), 3),
+            "p95": round(_percentile(first_tts_ms, 95), 3),
+        },
+        "stages_ms": {
+            stage: {
+                "p50": round(_percentile(vals, 50), 3),
+                "p90": round(_percentile(vals, 90), 3),
+                "p95": round(_percentile(vals, 95), 3),
+                "p99": round(_percentile(vals, 99), 3),
+            }
+            for stage, vals in samples_by_stage.items()
+        },
+    }
+    return summary
 
 
 async def _serve(orchestrator: VideoModeOrchestrator) -> None:
