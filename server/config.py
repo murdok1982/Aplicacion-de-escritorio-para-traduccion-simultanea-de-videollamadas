@@ -116,23 +116,79 @@ class ServerSettings(BaseModel):
         return value.rstrip("/") or "/"
 
     @model_validator(mode="after")
-    def _require_token_on_remote_host(self) -> ServerSettings:
+    def _validate_security(self) -> ServerSettings:
         if self.host not in LOCAL_HOSTS and self.token is None:
             raise ValueError("token obligatorio cuando host no es localhost")
+        if bool(self.tls_certfile) != bool(self.tls_keyfile):
+            raise ValueError("tls_certfile y tls_keyfile deben especificarse juntos")
+        if self.host not in LOCAL_HOSTS and not (self.tls_certfile and self.tls_keyfile):
+            raise ValueError(
+                "TLS (tls_certfile y tls_keyfile) obligatorio cuando host no es localhost"
+            )
         return self
 
     @classmethod
-    def from_env(cls, environ: Mapping[str, str] | None = None) -> ServerSettings:
-        """Construye la configuración desde ``BABELPIPE_*``.
+    def from_env(
+        cls,
+        environ: Mapping[str, str] | None = None,
+        *,
+        config_path: Path | None = None,
+        overrides: Mapping[str, Any] | None = None,
+    ) -> ServerSettings:
+        """Construye configuración aplicando ``defaults < config.toml < env < overrides``."""
+        values: dict[str, Any] = {}
 
-        Las variables ausentes o vacías se ignoran para que los valores por
-        defecto permanezcan vigentes. ``environ`` permite inyectar un mapping
-        en tests sin depender del entorno del proceso.
-        """
+        if config_path is not None and config_path.is_file():
+            with config_path.open("rb") as handle:
+                toml_data = tomllib.load(handle)
+            server_sec = toml_data.get("server", {})
+            pipeline_sec = toml_data.get("pipeline", {})
+            model_sec = toml_data.get("model", {})
+            if isinstance(server_sec, dict):
+                keys = (
+                    "host",
+                    "port",
+                    "token",
+                    "tls_certfile",
+                    "tls_keyfile",
+                    "allow_query_token",
+                )
+                for key in keys:
+                    if key in server_sec and server_sec[key] != "":
+                        values[key] = server_sec[key]
+            if isinstance(pipeline_sec, dict):
+                for key in ("source_lang", "target_lang", "vad", "stt", "translator", "tts"):
+                    if key in pipeline_sec and pipeline_sec[key] != "":
+                        values[key] = pipeline_sec[key]
+            if isinstance(model_sec, dict):
+                for key in ("stt_path", "translator_path", "tts_path"):
+                    if key in model_sec and model_sec[key] != "":
+                        values[key] = model_sec[key]
+
         source: Mapping[str, str] = os.environ if environ is None else environ
-        values: dict[str, str] = {}
-        for name in cls.model_fields:
-            raw = source.get(f"{ENV_PREFIX}{name.upper()}")
+        for field_name, canonical_var in _CANONICAL_ENV_MAP.items():
+            raw = source.get(canonical_var)
             if raw is not None and raw != "":
-                values[name] = raw
+                values[field_name] = raw
+                continue
+            legacy_var = _LEGACY_ENV_ALIASES.get(field_name)
+            if legacy_var is not None:
+                legacy_raw = source.get(legacy_var)
+                if legacy_raw is not None and legacy_raw != "":
+                    warnings.warn(
+                        f"La variable {legacy_var} está obsoleta; migra a {canonical_var}.",
+                        DeprecationWarning,
+                        stacklevel=2,
+                    )
+                    logger.warning(
+                        "legacy_server_env_used",
+                        extra={"legacy": legacy_var, "canonical": canonical_var},
+                    )
+                    values[field_name] = legacy_raw
+
+        if overrides:
+            for key, value in overrides.items():
+                if value is not None:
+                    values[key] = value
+
         return cls.model_validate(values)
