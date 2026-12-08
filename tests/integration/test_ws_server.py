@@ -187,7 +187,7 @@ async def test_ping_pong_y_reset_mantienen_la_conexion(server: ServerHandle) -> 
 
 @pytest.mark.asyncio
 async def test_frame_con_magic_invalido_devuelve_schema_y_no_cierra(server: ServerHandle) -> None:
-    async with websockets.connect(_uri(server, TOKEN)) as websocket:
+    async with websockets.connect(_uri(server), extra_headers=_headers(TOKEN)) as websocket:
         await websocket.send(_raw_frame(magic=b"XX"))
         error = parse_control_message(await websocket.recv())
         assert error.type == "error"
