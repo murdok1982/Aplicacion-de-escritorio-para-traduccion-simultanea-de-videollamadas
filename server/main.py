@@ -412,13 +412,40 @@ async def run_server(settings: ServerSettings | None = None) -> None:
         await handle.close()
 
 
-def main() -> None:
+def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="babelpipe-server", description="BabelPipe inference server"
+    )
+    parser.add_argument("--config", type=Path, default=None, help="Ruta a config.toml")
+    parser.add_argument("--host", type=str, default=None, help="Host de escucha")
+    parser.add_argument("--port", type=int, default=None, help="Puerto WebSocket")
+    parser.add_argument("--vad", type=str, default=None, help="Adaptador VAD")
+    parser.add_argument("--stt", type=str, default=None, help="Adaptador STT")
+    parser.add_argument("--translator", type=str, default=None, help="Adaptador Translator")
+    parser.add_argument("--tts", type=str, default=None, help="Adaptador TTS")
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
     """Entrada CLI registrada como ``babelpipe-server``."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    asyncio.run(run_server())
+    args = _parse_args(argv)
+    config_path: Path | None = args.config
+    if config_path is None and Path("config.toml").is_file():
+        config_path = Path("config.toml")
+    overrides = {
+        "host": args.host,
+        "port": args.port,
+        "vad": args.vad,
+        "stt": args.stt,
+        "translator": args.translator,
+        "tts": args.tts,
+    }
+    settings = ServerSettings.from_env(config_path=config_path, overrides=overrides)
+    asyncio.run(run_server(settings))
 
 
 if __name__ == "__main__":
