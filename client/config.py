@@ -252,6 +252,8 @@ _DEFAULTS: dict[str, Any] = {
     "audio": {
         "rx_sink": DEFAULT_RX_SINK,
         "tx_source": DEFAULT_TX_SOURCE,
+        "physical_sink": DEFAULT_PHYSICAL_SINK,
+        "mic_source": DEFAULT_MIC_SOURCE,
         "duck_level": DEFAULT_DUCK_LEVEL,
         "echo_cancel": DEFAULT_ECHO_CANCEL,
         "ptt_enabled": DEFAULT_PTT_ENABLED,
