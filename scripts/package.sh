@@ -211,7 +211,9 @@ write_appdir_files() {
   cp -a -- "${PROJECT_ROOT}/client" "${appdir}/usr/lib/babelpipe/client"
   cp -a -- "${PROJECT_ROOT}/server" "${appdir}/usr/lib/babelpipe/server"
   cp -a -- "${PROJECT_ROOT}/shared" "${appdir}/usr/lib/babelpipe/shared"
-  cp -a -- "${PROJECT_ROOT}/.venv" "${appdir}/usr/lib/python-env"
+  local venv_dir="${UV_PROJECT_ENVIRONMENT:-${PROJECT_ROOT}/.venv}"
+  [[ -d "${venv_dir}" ]] || die "No se encontró el entorno virtual en ${venv_dir}"
+  cp -a -- "${venv_dir}" "${appdir}/usr/lib/python-env"
 
   cat > "${appdir}/usr/bin/babelpipe" <<'EOF'
 #!/usr/bin/env bash
