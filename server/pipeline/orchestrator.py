@@ -327,6 +327,7 @@ class PipelineOrchestrator:
         self.session_id = str(params.session_id)
         self.source_lang = str(params.source_lang).lower()
         self.target_lang = str(params.target_lang).lower()
+        self.stream_mode = stream_mode
         self._prepare_session()
 
         self.audio_queue = NonBlockingQueue(
