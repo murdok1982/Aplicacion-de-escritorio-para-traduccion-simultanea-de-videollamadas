@@ -189,6 +189,7 @@ class PipelineConfig(_StrictModel):
 
     source_lang: str = Field(default=DEFAULT_SOURCE_LANG, min_length=2, max_length=10)
     target_lang: str = Field(default=DEFAULT_TARGET_LANG, min_length=2, max_length=10)
+    vad: str = Field(default=DEFAULT_VAD, min_length=1, max_length=64)
     stt: str = Field(default=DEFAULT_STT, min_length=1, max_length=64)
     translator: str = Field(default=DEFAULT_TRANSLATOR, min_length=1, max_length=64)
     tts: str = Field(default=DEFAULT_TTS, min_length=1, max_length=64)
