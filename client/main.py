@@ -628,6 +628,9 @@ class VideoModeOrchestrator:
         ):
             self._ducking = False
 
+    def _on_tts_chunk(self, _message: TtsChunkMessage) -> None:
+        self._tts_announced_for_clause += 1
+
     def _on_error(self, message: ErrorMessage) -> None:
         self._metrics.errors += 1
         logger.warning("video_mode_error", extra={"code": message.code, "message": message.message})
