@@ -234,6 +234,7 @@ class PipelineOrchestrator:
         *,
         queue_maxsize: int = 50,
         network_rtt_ms: float = 30.0,
+        language_intel: LanguageIntelEngine | None = None,
     ) -> None:
         self._validate_adapter(vad, "vad", ("process", "flush", "reset"))
         self._validate_adapter(stt, "stt", ("transcribe",))
