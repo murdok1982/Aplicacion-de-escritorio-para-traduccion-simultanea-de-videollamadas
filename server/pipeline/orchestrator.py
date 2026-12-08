@@ -274,6 +274,8 @@ class PipelineOrchestrator:
         self._tasks: list[asyncio.Task[None]] = []
         self._watcher: asyncio.Task[None] | None = None
         self._cancelled = False
+        self._tts_cancel_epoch = 0
+        self._latest_clause_id = -1
         self._clause_counter = 0
         self._current_clause: _Clause | None = None
         self._capture_accum = 0.0
