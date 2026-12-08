@@ -1101,6 +1101,20 @@ class ControlPanel:
         self._duck_level = self._settings.audio.duck_level
         self._ptt_enabled = self._settings.audio.ptt_enabled
         self._echo_cancel = self._settings.audio.echo_cancel
+        self._telemetry = PanelTelemetry(
+            input_device=self._settings.audio.mic_source,
+            output_device=self._settings.audio.physical_sink,
+            stt_model=self._settings.pipeline.stt,
+            translator_model=self._settings.pipeline.translator,
+            tts_model=self._settings.pipeline.tts,
+            aec_active=self._settings.audio.echo_cancel,
+            ptt_state="PTT_IDLE",
+            privacy_status=(
+                "LOCAL_PRIVATE"
+                if self._settings.server.host in {"127.0.0.1", "localhost", "::1", "[::1]"}
+                else "REMOTE_AUDIO_TX"
+            ),
+        )
 
         self._backend: _PanelBackend
         if headless is True:
