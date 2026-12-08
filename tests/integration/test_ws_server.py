@@ -80,6 +80,10 @@ def _uri(handle: ServerHandle, token: str | None = None) -> str:
     return f"{base}?token={token}" if token is not None else base
 
 
+def _headers(token: str = TOKEN) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
 @pytest_asyncio.fixture
 async def server() -> AsyncIterator[ServerHandle]:
     settings = ServerSettings(
