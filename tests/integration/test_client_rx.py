@@ -533,7 +533,7 @@ async def test_auth_failed_cierra_con_client_auth_error_y_sin_token_en_logs(
         assert secret not in client.uri
         assert secret not in repr(client.settings)
         assert server.authorization == f"Bearer {secret}"
-        assert server.query_token == secret
+        assert server.query_token is None
         await client.close()
     assert client.metrics.errors == 1
 
