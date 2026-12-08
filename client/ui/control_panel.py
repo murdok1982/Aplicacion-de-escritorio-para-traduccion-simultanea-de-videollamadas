@@ -1426,6 +1426,7 @@ class ControlPanel:
             "pipeline": {
                 "source_lang": self._source_lang,
                 "target_lang": self._target_lang,
+                "vad": seed.pipeline.vad,
                 "stt": seed.pipeline.stt,
                 "translator": seed.pipeline.translator,
                 "tts": seed.pipeline.tts,
