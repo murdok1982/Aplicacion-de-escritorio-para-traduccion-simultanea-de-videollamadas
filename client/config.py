@@ -164,12 +164,21 @@ class ServerConfig(_StrictModel):
             raise ValueError("host debe ser una dirección IP válida o 'localhost'") from None
         return value
 
+    @property
+    def use_tls(self) -> bool:
+        """Usa TLS por defecto en hosts remotos salvo que se desactive explícitamente."""
+        if self.secure is not None:
+            return self.secure
+        return self.host not in LOCAL_HOSTS
+
 
 class AudioConfig(_StrictModel):
     """Nodos PipeWire, ducking y opciones de captura."""
 
     rx_sink: str = Field(default=DEFAULT_RX_SINK, pattern=_NODE_NAME_RE)
     tx_source: str = Field(default=DEFAULT_TX_SOURCE, pattern=_NODE_NAME_RE)
+    physical_sink: str = Field(default=DEFAULT_PHYSICAL_SINK, pattern=_NODE_NAME_RE)
+    mic_source: str = Field(default=DEFAULT_MIC_SOURCE, pattern=_NODE_NAME_RE)
     duck_level: float = Field(default=DEFAULT_DUCK_LEVEL, ge=DUCK_LEVEL_MIN, le=DUCK_LEVEL_MAX)
     echo_cancel: bool = DEFAULT_ECHO_CANCEL
     ptt_enabled: bool = DEFAULT_PTT_ENABLED
