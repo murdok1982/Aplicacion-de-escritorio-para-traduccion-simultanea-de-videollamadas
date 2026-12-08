@@ -71,8 +71,23 @@ from client.audio.transport import (
     SubprocessProcessRunner,
     TransportError,
 )
+from client.call_mode import (
+    CallAudioSettings,
+    CallModeSettings,
+    CallPipelineSettings,
+    run_call_mode,
+)
+from client.config import (
+    ClientSettings,
+    ConfigError,
+    discover_config_path,
+    load_settings,
+)
 from client.net.stream import RxStream
 from client.net.ws_client import WSClient, WSClientSettings
+from client.overlay.subtitle_window import PrivacyIndicator, SubtitleOverlay
+from client.state import AppState
+from client.ui.control_panel import ControlPanel
 from shared.constants import CHUNK_MS, PIPEWIRE_SAMPLE_RATE, SAMPLE_RATE, STREAM_RX
 from shared.models import (
     DuckMessage,
