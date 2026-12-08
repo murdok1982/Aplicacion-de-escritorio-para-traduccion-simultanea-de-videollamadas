@@ -235,6 +235,8 @@ class ClientSettings(_StrictModel):
             for key, value in values.items():
                 if section == "server" and key == "token":
                     continue
+                if value is None:
+                    continue
                 lines.append(f"{key} = {_toml_scalar(value)}")
             lines.append("")
         return "\n".join(lines).rstrip() + "\n"
