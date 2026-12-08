@@ -117,6 +117,7 @@ class RxStream:
         on_subtitle: Callable[[SubtitleMessage], None | Awaitable[None]] | None = None,
         on_translated: Callable[[TranslatedMessage], None | Awaitable[None]] | None = None,
         on_duck: Callable[[DuckMessage], None | Awaitable[None]] | None = None,
+        on_tts_chunk: Callable[[TtsChunkMessage], None | Awaitable[None]] | None = None,
         on_error: Callable[[ErrorMessage], None | Awaitable[None]] | None = None,
     ) -> None:
         if source_rate not in (SAMPLE_RATE, PIPEWIRE_SAMPLE_RATE):
