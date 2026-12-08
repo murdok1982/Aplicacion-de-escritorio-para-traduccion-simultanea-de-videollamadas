@@ -145,17 +145,20 @@ async def test_query_token_rechazado_por_defecto_y_bearer_aceptado(server: Serve
 async def test_config_devuelve_ready_y_autorizacion_bearer(server: ServerHandle) -> None:
     session_id = uuid4()
 
-    async with websockets.connect(_uri(server, TOKEN)) as websocket:
+    async with websockets.connect(
+        _uri(server),
+        extra_headers=_headers(TOKEN),
+    ) as websocket:
         await websocket.send(_config_payload(session_id))
         ready = parse_control_message(await websocket.recv())
         assert ready.type == "ready"
         assert ready.session_id == session_id
-        assert ready.models == []
+        assert ready.models == ["deterministic", "deterministic", "deterministic", "deterministic"]
         assert server.health.active_sessions == 1
 
     async with websockets.connect(
         _uri(server),
-        extra_headers={"Authorization": f"Bearer {TOKEN}"},
+        extra_headers=_headers(TOKEN),
     ) as websocket:
         await websocket.send(_config_payload(uuid4()))
         ready = parse_control_message(await websocket.recv())
