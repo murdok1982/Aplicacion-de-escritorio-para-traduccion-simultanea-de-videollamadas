@@ -99,6 +99,8 @@ class SubtitleMessage(_StrictEvent):
     text: str = Field(max_length=2000)
     is_final: bool
     latency_ms: int | None = Field(default=None, ge=0, le=5000)
+    clause_id: int | None = Field(default=None, ge=0)
+    correlation_id: str | None = Field(default=None, max_length=64)
 
 
 class TranslatedMessage(_StrictEvent):
