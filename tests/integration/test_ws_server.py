@@ -93,6 +93,10 @@ async def server() -> AsyncIterator[ServerHandle]:
         ping_interval=None,
         health_host="127.0.0.1",
         health_port=0,
+        vad="deterministic",
+        stt="deterministic",
+        translator="deterministic",
+        tts="deterministic",
     )
     handle = await create_server(settings, HealthState())
     try:
