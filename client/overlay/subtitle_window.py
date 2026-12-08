@@ -882,6 +882,85 @@ class SubtitleOverlay:
         self._is_final = final
         self._backend.render_subtitle(text, final)
 
+    def show_bilingual(
+        self,
+        *,
+        original: str = "",
+        translated: str = "",
+        source_lang: str = "",
+        target_lang: str = "",
+        latency_ms: int | None = None,
+        is_final: bool = False,
+    ) -> None:
+        """Actualiza subtítulo original/traducido, idiomas y latencia en texto plano."""
+        self._ensure_open()
+        orig = _validate_text(original, "original")
+        trans = _validate_text(translated, "translated")
+        final = _validate_bool(is_final, "is_final")
+        self._subtitle_text = orig
+        self._translated_text = trans
+        self._source_lang = source_lang[:10]
+        self._target_lang = target_lang[:10]
+        self._latency_ms = latency_ms
+        self._is_final = final
+        badge = ""
+        if self._source_lang and self._target_lang:
+            badge = f"[{self._source_lang}->{self._target_lang}"
+            if latency_ms is not None:
+                badge += f" · {latency_ms}ms"
+            badge += "] "
+        if self._compact_mode:
+            rendered = f"{badge}{trans or orig}"
+        elif orig and trans:
+            rendered = f"{badge}{trans}\n{orig}"
+        else:
+            rendered = f"{badge}{trans or orig}"
+        self._backend.render_subtitle(rendered[:MAX_SUBTITLE_CHARS], final)
+
+    def set_privacy_status(self, status: PrivacyIndicator) -> None:
+        """Actualiza el indicador de privacidad (local, captura mic o envío remoto)."""
+        self._ensure_open()
+        if status not in _VALID_PRIVACY:
+            raise ValueError(f"privacy_status inválido: {status!r}")
+        self._privacy_status = status
+        self._log.record("privacy", status)
+
+    def configure_display(
+        self,
+        *,
+        opacity: float | None = None,
+        position: OverlayPosition | None = None,
+        font_size: int | None = None,
+        compact_mode: bool | None = None,
+    ) -> None:
+        """Actualiza opacidad, posición, tamaño de fuente y modo compacto."""
+        self._ensure_open()
+        if opacity is not None:
+            if (
+                not isinstance(opacity, int | float)
+                or isinstance(opacity, bool)
+                or not 0.1 <= opacity <= 1.0
+            ):
+                raise ValueError("opacity debe estar en [0.1, 1.0]")
+            self._opacity = float(opacity)
+        if position is not None:
+            if position not in _VALID_POSITIONS:
+                raise ValueError(f"position inválido: {position!r}")
+            self._position = position
+        if font_size is not None:
+            if (
+                isinstance(font_size, bool)
+                or not isinstance(font_size, int)
+                or not 10 <= font_size <= 72
+            ):
+                raise ValueError("font_size debe estar en [10, 72]")
+            self._font_size = font_size
+        if compact_mode is not None:
+            self._compact_mode = _validate_bool(compact_mode, "compact_mode")
+        self._log.record(
+            "display_config", self._opacity, self._position, self._font_size, self._compact_mode
+        )
+
     def set_state(self, state: OverlayState, message: str | None = None) -> None:
         """Cambia a ``listening``/``empty``/``error`` con su mensaje y acciones."""
         self._ensure_open()
