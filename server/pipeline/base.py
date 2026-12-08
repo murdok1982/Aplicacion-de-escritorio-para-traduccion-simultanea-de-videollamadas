@@ -37,6 +37,7 @@ class AudioChunk:
     pcm: bytes
     sequence: int
     timestamp_ms: int
+    is_final: bool = False
 
 
 @dataclass(frozen=True)
