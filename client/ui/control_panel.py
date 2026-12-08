@@ -1266,6 +1266,21 @@ class ControlPanel:
         """``True`` después de :meth:`close`."""
         return self._closed
 
+    @property
+    def telemetry(self) -> PanelTelemetry:
+        """Instantánea de telemetría operativa del panel."""
+        return replace(self._telemetry)
+
+    def update_telemetry(self, **updates: Any) -> PanelTelemetry:
+        """Actualiza campos operativos (latencia, CPU/RAM/GPU, AEC, PTT, privacidad)."""
+        self._ensure_open()
+        for key, value in updates.items():
+            if not hasattr(self._telemetry, key):
+                raise ValueError(f"campo de telemetría desconocido: {key!r}")
+            setattr(self._telemetry, key, value)
+        self._log.record("telemetry", dict(updates))
+        return replace(self._telemetry)
+
     def set_app(self, name: str) -> None:
         """Selecciona la app a enrutar; valida el nombre y la pertenencia."""
         self._ensure_open()
