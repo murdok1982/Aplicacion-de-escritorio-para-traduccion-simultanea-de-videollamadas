@@ -290,7 +290,9 @@ async def test_rate_limit_devuelve_error_rate_limit() -> None:
     )
     handle = await create_server(settings, HealthState())
     try:
-        async with websockets.connect(_uri(handle, TOKEN)) as websocket:
+        async with websockets.connect(
+            _uri(handle), extra_headers=_headers(TOKEN)
+        ) as websocket:
             codes: list[str] = []
             for index in range(6):
                 await websocket.send(PingMessage(ts=index).model_dump_json())
